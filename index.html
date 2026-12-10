@@ -151,6 +151,11 @@ button{font-family:inherit;cursor:pointer;-webkit-appearance:none;appearance:non
 .fbnote b{color:var(--ink)}
 
 /* onboarding */
+.iab{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center}
+.iab .bx{background:#161d13;border:1px solid #2a3524;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + var(--sab));max-width:520px;width:100%;color:var(--ink)}
+.iab h3{margin:0 0 8px;font-size:19px}.iab p{margin:0 0 12px;color:var(--muted);font-size:14.5px;line-height:1.5}
+.iab ol{margin:0 0 16px;padding-left:20px;font-size:15px;line-height:1.7}.iab b{color:var(--amber)}
+.iab button{width:100%;margin-top:8px}
 .onb{position:fixed;inset:0;z-index:2000;background:radial-gradient(120% 80% at 50% 0%,#24331c 0%,#0e130c 60%);display:flex;align-items:center;justify-content:center;padding:24px 22px calc(24px + var(--sab));overflow-y:auto}
 .onb.off{display:none}
 .onb .box{max-width:400px;width:100%}
@@ -1613,7 +1618,28 @@ try{ if('serviceWorker' in navigator && location.protocol === 'https:' && window
    ========================================================= */
 const myUid = () => LIVE.on ? (LIVE.uid || S.guestId) : (S.user ? S.user.id : S.guestId);
 function hashStr(s){ let h = 0; for(const ch of s) h = (h*31 + ch.charCodeAt(0)) | 0; return Math.abs(h).toString(36); }
+/* Navigateur intégré de Facebook / Instagram / Messenger : Google y bloque la connexion */
+const IN_APP = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|Line\//i.test(navigator.userAgent);
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+function inAppHelp(){
+  const url = location.origin + location.pathname;
+  const el = document.createElement('div'); el.className = 'iab';
+  el.innerHTML = '<div class="bx"><h3>Ouvre PalombeLive dans ton navigateur</h3>' +
+    '<p>Tu es dans le navigateur de Facebook : Google y bloque la connexion.</p>' +
+    (IS_ANDROID
+      ? '<button class="primary" id="iabGo">Ouvrir dans Chrome</button><p style="margin-top:12px">Ou : touche <b>⋮</b> en haut à droite, puis <b>Ouvrir dans le navigateur</b>.</p>'
+      : '<ol><li>Touche <b>⋯</b> en bas ou en haut à droite</li><li>Choisis <b>Ouvrir dans le navigateur</b> (ou Safari)</li></ol>') +
+    '<button class="secondary" id="iabCopy">Copier le lien</button>' +
+    '<button class="ghost" id="iabNo">Continuer sans compte</button></div>';
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.onclick = e => { if(e.target === el) close(); };
+  if(el.querySelector('#iabGo')) el.querySelector('#iabGo').onclick = () => { location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end'; };
+  el.querySelector('#iabCopy').onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Lien copié : colle-le dans ton navigateur.', 3000), () => prompt('Copie ce lien :', url)); };
+  el.querySelector('#iabNo').onclick = () => { close(); const i = $('pseudoIn'); if(i && !$('onb').classList.contains('off')) i.focus(); };
+}
 function googleSignIn(after){
+  if(IN_APP){ inAppHelp(); return; }
   if(LIVE.on){ LIVE.google(); return; }
   $('onb').classList.add('off');
   openSheet('google', '<h2>Connexion avec Google</h2><div class="sub"><span class="demo-tag" style="margin-left:0">démo</span> Une fois le serveur branché, ce bouton ouvrira la vraie page de connexion Google. Pour tester maintenant, indique un nom et une adresse fictifs.</div>' +
