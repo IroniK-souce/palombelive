@@ -1978,6 +1978,7 @@ Object.assign(LIVE, {
       if(LIVE.uid && !LIVE.profile) await LIVE.ensureAccount();   // connecté avec Google : on crée le profil tout de suite
       $('onb').classList.add('off');
       toast('Bienvenue ' + esc(S.pseudo) + ' &#128075;', 2200);
+      setTimeout(maybeAskPush, 1800);
     }catch(e){
       toast(esc(e && e.code === '23505' ? 'Ce pseudo est déjà pris. Choisis-en un autre.' : errMsg(e)), 3600);
     }finally{ btn.disabled = false; }
@@ -2140,6 +2141,24 @@ async function pushOff(quiet){
     if(sub){ if(LIVE.on && LIVE.uid) await LIVE.sb.rpc('push_delete', {p_endpoint:sub.endpoint}); await sub.unsubscribe(); }
   }catch(e){ if(!quiet) throw e; }
 }
+// proposé une seule fois, à la première ouverture
+function maybeAskPush(){
+  if(!LIVE.on || S.push || LS.get('pushAsked', false) || !CONFIG.vapidPublic || !pushCapable() || (IS_IOS && !STANDALONE)) return;
+  if(!$('onb').classList.contains('off') || document.querySelector('.iab')) return;   // l'accueil d'abord
+  if(typeof Notification !== 'undefined' && Notification.permission === 'denied'){ LS.set('pushAsked', true); return; }
+  LS.set('pushAsked', true);
+  const el = document.createElement('div'); el.className = 'iab';
+  el.innerHTML = '<div class="bx"><h3>&#128276; Être prévenu quand un vol approche ?</h3>' +
+    '<p>Une notification quand un vol se dirige vers toi ou ton poste, même téléphone en poche. Tu pourras changer ça dans Menu → Alertes.</p>' +
+    '<button class="primary" id="paGo">Activer</button><button class="ghost" id="paNo">Plus tard</button></div>';
+  document.body.appendChild(el);
+  $('paNo').onclick = () => el.remove();
+  $('paGo').onclick = async () => {
+    $('paGo').disabled = true; $('paGo').textContent = 'Un instant…';
+    try{ await pushOn(); el.remove(); toast('&#128276; Notifications activées.', 3000); }
+    catch(e){ el.remove(); toast(esc(errMsg(e)), 4500); if(e && e.pseudoTaken) setTimeout(showOnboarding, 600); }
+  };
+}
 // met à jour la zone d'alerte côté serveur (position, postes, rayon), sans bruit
 let pushT = null;
 function pushSync(){
@@ -2254,6 +2273,7 @@ async function boot(){
     }
     if(/vol=/.test(location.hash)) openFromHash();
     if(S.push){ if(S.me) pushSync(); else locate().then(pushSync, pushSync); }
+    setTimeout(maybeAskPush, 2500);
     if(LIVE.email && !LIVE.profile) showOnboarding();
     else if(!LIVE.profile && !S.pseudo) showOnboarding();
   } else {
