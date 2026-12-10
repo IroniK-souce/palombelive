@@ -13,7 +13,8 @@
 <meta property="og:site_name" content="PalombeLive">
 <meta property="og:title" content="PalombeLive — les vols de palombes en direct">
 <meta property="og:description" content="La carte en direct des vols de palombes, signalés par les chasseurs. Gratuit, sans inscription.">
-<meta property="og:image" content="og-image.png">
+<meta property="og:url" content="https://ironik-souce.github.io/palombelive/">
+<meta property="og:image" content="https://ironik-souce.github.io/palombelive/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="fr_FR">
@@ -367,6 +368,7 @@ body.dawn .dawnveil{opacity:.62}
     <div class="or">ou</div>
     <div class="field" style="margin-top:6px"><label for="pseudoIn">Sans compte : choisis un pseudo</label><input id="pseudoIn" maxlength="24" placeholder="Ex. Paloumayre40" autocomplete="off"></div>
     <button class="secondary" id="enterBtn" style="margin-top:12px">Continuer sans compte</button>
+    <p style="font-size:12px;color:var(--muted);text-align:center;margin:14px 0 0;line-height:1.5">En continuant, tu acceptes les <a href="conditions.html" style="color:inherit">conditions d'utilisation</a> et la <a href="confidentialite.html" style="color:inherit">politique de confidentialité</a>.</p>
     <div class="fine">En continuant, tu t'engages à ne signaler que les vols que tu vois réellement.</div>
   </div>
 </div>
@@ -1138,6 +1140,7 @@ function openMenu(){
     '<button class="primary" id="shareApp">&#128228; Partager PalombeLive</button>' +
     (isStandalone() ? '' : '<button class="secondary" id="instBtn">&#128242; Installer l\'appli sur mon téléphone</button>') +
     '<button class="ghost" id="chgPseudo">Changer de pseudo</button>' +
+    '<div style="display:flex;justify-content:center;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px"><a href="confidentialite.html" style="color:var(--muted)">Confidentialité</a><a href="conditions.html" style="color:var(--muted)">Conditions</a><a href="mentions-legales.html" style="color:var(--muted)">Mentions légales</a></div>' +
     '');
   $('mFol').onclick = openFollowing; $('mProf').onclick = openProfile; $('mCond').onclick = openConditions; $('mPost').onclick = openPostes;
   $('mSrch').onclick = openSearch; $('mSeas').onclick = openSeason; $('mAlrt').onclick = openAlerts; $('mHelp').onclick = openHelp;
