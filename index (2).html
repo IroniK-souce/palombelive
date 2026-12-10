@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0e130c">
+<title>PalombeLive — Administration</title>
+<link rel="icon" href="../icon-192.png">
+<style>
+:root{--bg:#0e130c;--panel:#161d13;--card:#1b2317;--card2:#26301f;--ink:#eef2e8;--muted:#9fae96;--line:#2c3826;--amber:#f0a83a;--red:#e2583e;--green:#5f9a51;--blue:#8ec5ff;--s1:#e9c46a;--s2:#ec8f3a;--s3:#e2583e}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--amber)}
+/* connexion */
+.login{min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 80% at 50% 0%,#24331c 0%,#0e130c 60%)}
+.login .box{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:28px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:19px}
+.logo img{width:34px;height:34px;border-radius:10px}
+.logo em{font-style:normal;color:var(--amber)}
+.logo small{display:block;font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.6px;text-transform:uppercase}
+.in{width:100%;padding:13px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);outline:none;font-size:15px}
+.in:focus{border-color:var(--amber)}
+textarea.in{resize:vertical;min-height:84px;line-height:1.45}
+.btn{padding:12px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card2);font-weight:700;font-size:14px;white-space:nowrap}
+.btn.pri{background:var(--amber);border-color:var(--amber);color:#2a1606}
+.btn.red{color:#ff8f75;border-color:rgba(226,88,62,.45);background:rgba(226,88,62,.08)}
+.btn.sm{padding:7px 10px;font-size:12.5px;border-radius:9px}
+.btn:disabled{opacity:.4;cursor:default}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.5}
+/* structure */
+.app{display:grid;grid-template-columns:232px 1fr;min-height:100dvh}
+.app[hidden]{display:none}
+.side{position:sticky;top:0;height:100dvh;background:var(--panel);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.side .logo{padding:0 6px 18px}
+.nav{display:flex;align-items:center;gap:11px;width:100%;padding:11px 12px;border-radius:11px;border:none;background:none;color:var(--muted);font-weight:700;font-size:14px;text-align:left}
+.nav:hover{background:var(--card)}
+.nav.sel{background:var(--card2);color:var(--ink)}
+.nav .ic{width:20px;text-align:center;font-size:16px}
+.nav .bd{margin-left:auto;background:var(--red);color:#fff;font-size:11px;font-weight:800;border-radius:9px;padding:1px 7px}
+.side .foot{margin-top:auto;display:flex;flex-direction:column;gap:6px}
+main{padding:26px 30px 60px;max-width:1180px;width:100%}
+.head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.head h1{font-size:24px;margin:0}
+.head .sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+.head .act{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.demo{display:flex;gap:10px;align-items:center;background:rgba(142,197,255,.08);border:1px solid rgba(142,197,255,.3);color:#cfe4ff;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:18px;line-height:1.45}
+.grid{display:grid;gap:14px}
+.k4{grid-template-columns:repeat(4,1fr)}
+.c2{grid-template-columns:1.6fr 1fr}
+.c2e{grid-template-columns:1fr 1fr}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;min-width:0}
+.card h3{margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+.kpi b{display:block;font-size:30px;font-weight:900;line-height:1.05}
+.kpi small{color:var(--muted);font-size:12.5px}
+.kpi .tr{font-size:12px;font-weight:700;margin-top:6px}
+.up{color:#8fd07c}.down{color:#ff8f75}
+svg.ch{width:100%;height:auto;display:block}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:150px 1fr 40px;gap:10px;align-items:center;font-size:13px}
+.bar span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar i{display:block;height:9px;border-radius:5px;background:var(--amber)}
+.bar b{text-align:right}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;font-weight:700;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;font-weight:800;border-radius:7px;padding:2px 7px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.g{color:#8fd07c;border-color:rgba(95,154,81,.5)}
+.tag.r{color:#ff8f75;border-color:rgba(226,88,62,.5)}
+.tag.a{color:var(--amber);border-color:rgba(240,168,58,.5)}
+.tag.b{color:var(--blue);border-color:rgba(142,197,255,.45)}
+.who{display:flex;align-items:center;gap:10px}
+.av{width:32px;height:32px;border-radius:50%;background:linear-gradient(145deg,#f0a83a,#e2583e);color:#2a1606;font-weight:900;display:grid;place-items:center;font-size:13px;flex:none}
+.who small{display:block;color:var(--muted);font-size:12px}
+.acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-weight:700;font-size:13px}
+.chip.sel{background:var(--card2);color:var(--ink);border-color:#45553a}
+.tbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.tbar .in{max-width:320px}
+.mod{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.mod:last-child{border-bottom:none}
+.dot{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#2a1606;font-weight:900}
+.mod b{display:block;font-size:14.5px}
+.mod small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.45}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:700}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.set{display:grid;grid-template-columns:1fr 150px;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.set:last-child{border-bottom:none}
+.set b{display:block;font-size:14.5px}
+.set small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.45}
+.set .in{text-align:right}
+.warn{display:flex;gap:10px;background:rgba(240,168,58,.08);border:1px solid rgba(240,168,58,.35);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;margin-bottom:14px}
+/* aperçus (identiques à l'appli) */
+.annp{border-radius:14px;padding:11px 14px;font-size:14px;display:flex;gap:10px;align-items:center;border:1px solid rgba(240,168,58,.5);background:rgba(40,32,14,.95)}
+.annp.imp{border-color:rgba(226,88,62,.6);background:rgba(59,30,21,.95)}
+.partner{display:flex;gap:12px;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;border-left:4px solid var(--pc,#f0a83a)}
+.partner .pl{width:44px;height:44px;border-radius:11px;background:var(--pc,#f0a83a);color:#1a1205;display:grid;place-items:center;font-weight:900;font-size:18px;flex:none}
+.partner .tx{flex:1;min-width:0}
+.partner small{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:700}
+.partner b{display:block;font-size:14.5px;margin:1px 0}
+.partner span{font-size:13px;color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:26px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;background:var(--card2);border:1px solid #3d4b34;border-radius:13px;padding:11px 16px;font-size:14px;transition:.25s;pointer-events:none;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.4);max-width:92vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+/* téléphone */
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .side{position:sticky;top:0;z-index:20;height:auto;flex-direction:row;overflow-x:auto;padding:10px;gap:6px;border-right:none;border-bottom:1px solid var(--line)}
+  .side .logo,.side .foot{display:none}
+  .nav{width:auto;white-space:nowrap;padding:9px 12px;font-size:13px}
+  main{padding:18px 14px 60px}
+  .k4{grid-template-columns:1fr 1fr}
+  .c2,.c2e,.row2{grid-template-columns:1fr}
+  .bar{grid-template-columns:110px 1fr 34px}
+  .hide-m{display:none}
+  .set{grid-template-columns:1fr 110px}
+  .mod{grid-template-columns:auto 1fr}
+  .mod .acts{grid-column:1/-1;justify-content:flex-start}
+}
+</style>
+</head>
+<body>
+
+<div class="login" id="login">
+  <div class="box">
+    <div class="logo"><img src="../icon-192.png" alt=""><div>Palombe<em>Live</em><small>Administration</small></div></div>
+    <p class="hint" style="margin:18px 0">Accès réservé.</p>
+    <div id="lgWait" class="hint" style="text-align:center;padding:14px 0">Connexion au serveur…</div>
+    <div id="lgDemo" hidden>
+      <input class="in" id="code" type="password" placeholder="Code administrateur" autocomplete="off">
+      <button class="btn pri" id="go" style="width:100%;margin-top:12px;padding:14px">Entrer</button>
+      <p class="hint" style="margin-top:14px;text-align:center">Mode démo : le serveur n'est pas joignable.</p>
+    </div>
+    <div id="lgLive" hidden>
+      <button class="btn pri" id="gIn" style="width:100%;padding:14px">Se connecter avec Google</button>
+      <p class="hint" id="lgMsg" style="margin-top:14px;text-align:center"></p>
+      <button class="btn" id="lgOut" style="width:100%;margin-top:10px" hidden>Changer de compte</button>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app" hidden>
+  <aside class="side">
+    <div class="logo"><img src="../icon-192.png" alt=""><div>Palombe<em>Live</em><small>Administration</small></div></div>
+    <button class="nav" data-v="dash"><span class="ic">&#128202;</span>Tableau de bord</button>
+    <button class="nav" data-v="mod"><span class="ic">&#128737;&#65039;</span>Modération<span class="bd" id="modBd"></span></button>
+    <button class="nav" data-v="users"><span class="ic">&#128101;</span>Utilisateurs</button>
+    <button class="nav" data-v="ann"><span class="ic">&#128227;</span>Annonces</button>
+    <button class="nav" data-v="part"><span class="ic">&#129309;</span>Partenaires</button>
+    <button class="nav" data-v="set"><span class="ic">&#9881;&#65039;</span>Réglages</button>
+    <div class="foot">
+      <a class="btn" href="../index.html" style="text-align:center;text-decoration:none;color:var(--ink)">&#128506; Ouvrir l'appli</a>
+      <button class="btn" id="out">Se déconnecter</button>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* =========================================================
+   Données partagées avec l'appli (même stockage, préfixe pl_)
+   En ligne, tout ceci viendra du serveur (Supabase).
+   ========================================================= */
+const LS = {
+  get(k,d){ try{ const v = localStorage.getItem('pl_'+k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem('pl_'+k, JSON.stringify(v)); }catch(e){} }
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastT;
+function toast(m, ms){ const t = $('toast'); t.innerHTML = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms || 2600); }
+const DEFAULTS = {blurMeters:3000, cooldownSec:60, flagLimit:3, trackKm:8, groupKm:3, groupMin:20};
+const DEPS = {'24':'Dordogne','32':'Gers','33':'Gironde','40':'Landes','47':'Lot-et-Garonne','64':'Pyrénées-Atlantiques','65':'Hautes-Pyrénées','31':'Haute-Garonne','16':'Charente','17':'Charente-Maritime','87':'Haute-Vienne','36':'Indre'};
+const SIZES = {s1:['Quelques oiseaux','#e9c46a'], s2:['Vol moyen','#ec8f3a'], s3:['Gros vol','#e2583e']};
+
+/* ---------- données de démonstration (stables) ---------- */
+function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(40);
+const NAMES = ['Pignada40','Jeannot64','Le Bleu','Titi de Tartas','Chalosse_Chasse','Pierrot','Bearn_Bleu','Marcel','Fifi du Marsan','Jojo32','Lou Palomb','Seb_Landes','Gégé40','Ramier_32','Bastien64','Loulou','Dédé du Gers','Xavier_33','Palombe_Pau','Momo40','Cédric_47','Yannick','Kiki_64','Tonton40','Fanfan','Nono_32','Bebert','Lulu40','Troll_du_40','Riri_33'];
+const MONTHS = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const USERS = NAMES.map((n,i) => {
+  const google = R() < .62, d = new Date(Date.now() - Math.floor(R()*420)*864e5);
+  return {name:n, google, email: google ? n.toLowerCase().replace(/[^a-z0-9]+/g,'.').replace(/^\.|\.$/g,'') + '@gmail.com' : '', since:d, sinceTxt: MONTHS[d.getMonth()] + ' ' + d.getFullYear(), vols: n === 'Troll_du_40' ? 9 : Math.floor(4 + R()*150), reliab: n === 'Troll_du_40' ? 11 : Math.floor(68 + R()*31), dep: Object.keys(DEPS)[Math.floor(R()*7)], last: Math.floor(R()*72)};
+});
+const D = 30, today = (() => { const d = new Date(); d.setHours(0,0,0,0); return d.getTime(); })();
+const DAYS = Array.from({length:D}, (_,k) => { const x = k/(D-1); return Math.round(40 + 160*Math.exp(-Math.pow((x-.55)/.2,2)) + 30*R()); });
+DAYS[D-1] = 26;
+const HOURS = Array.from({length:24}, (_,h) => h < 6 || h > 19 ? 0 : Math.round(26*Math.exp(-Math.pow((h-9.2)/2.1,2)) + 3*R()));
+const BYDEP = [['40',412],['64',236],['32',151],['33',118],['47',64],['24',41],['65',22]];
+let MODQ = [
+  {id:'m1', size:'s3', dir:'Nord', by:'Troll_du_40', where:'Ousse-Suzan (40)', ago:'il y a 12 min', flags:3, reasons:['Faux vol ×2','Direction impossible'], hidden:true, auto:true},
+  {id:'m2', size:'s1', dir:'Ouest', by:'Lou Palomb', where:'Orthez (64)', ago:'il y a 22 min', flags:2, reasons:['Faux vol','Doublon'], hidden:false},
+  {id:'m3', size:'s2', dir:'Sud-Ouest', by:'Kiki_64', where:'Arzacq-Arraziguet (64)', ago:'il y a 41 min', flags:1, reasons:['Position douteuse'], hidden:false},
+  {id:'m4', size:'s3', dir:'Sud', by:'Troll_du_40', where:'Mont-de-Marsan (40)', ago:'il y a 1 h 05', flags:2, reasons:['Faux vol','Pseudo insultant'], hidden:false},
+  {id:'m5', size:'s2', dir:'Est', by:'Fanfan', where:'Nogaro (32)', ago:'il y a 2 h', flags:1, reasons:['Doublon'], hidden:false}
+];
+
+/* ---------- état partagé ---------- */
+const banned = () => ON ? new Set(USERS.filter(u => u.banned).map(u => u.name)) : new Set(LS.get('banned', []));
+const setBanned = s => LS.set('banned', [...s]);
+const roles = () => { if(!ON) return LS.get('roles', {}); const r = {}; USERS.forEach(u => { if(u.role && u.role !== 'user') r[u.name] = u.role; }); return r; };
+const settings = () => Object.assign({}, DEFAULTS, ON ? (SETV || {}) : LS.get('settings', {}));
+const partners = () => ON ? PARTS : LS.get('partners', []);
+const pstats = () => { if(!ON) return LS.get('partnerStats', {}); const o = {}; PARTS.forEach(p => { o[p.id] = {views:p.views || 0, clicks:p.clicks || 0}; }); return o; };
+const userByName = n => USERS.find(u => u.name === n);
+// Recharge les données puis réaffiche l'écran courant
+async function refresh(){ if(ON){ await srvLoad(); } show((location.hash || '#dash').slice(1)); }
+
+/* =========================================================
+   SERVEUR (Supabase) — mêmes valeurs publiques que l'appli
+   ========================================================= */
+const SB_URL = 'https://bzfugotgeieiviwqpamk.supabase.co', SB_KEY = 'sb_publishable_4wF8vWOTUtjNID9stguxsA_pgcQcna_';
+const SB_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+let ON = false, sb = null, ME = null;   // ME = profil de l'admin connecté
+let K = {users:2412, newWeek:186, active:318, today:null, google:null};
+let ANN = null, SETV = null;            // en ligne : annonce en cours, réglages
+const DIRL = {N:'Nord',NE:'Nord-Est',E:'Est',SE:'Sud-Est',S:'Sud',SO:'Sud-Ouest',O:'Ouest',NO:'Nord-Ouest',POSE:'Posé / tourne'};
+function loadScript(src, ms){ return new Promise((res, rej) => { const el = document.createElement('script'), t = setTimeout(() => rej(new Error('délai')), ms); el.src = src; el.onload = () => { clearTimeout(t); res(); }; el.onerror = () => { clearTimeout(t); rej(new Error('script')); }; document.head.appendChild(el); }); }
+const agoTxt = t => { const m = Math.floor((Date.now() - t)/60000); if(m < 1) return 'à l\'instant'; if(m < 60) return 'il y a ' + m + ' min'; if(m < 1440) return 'il y a ' + Math.floor(m/60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2,'0') : ''); return 'le ' + new Date(t).toLocaleDateString('fr-FR'); };
+const isAdmin = () => !ON || (ME && ME.role === 'admin');
+async function call(pr, okMsg){ const r = await pr; if(r.error){ toast('&#9888;&#65039; ' + esc(r.error.message || 'Erreur serveur')); throw r.error; } if(okMsg) toast(okMsg); return r.data; }
+
+async function srvInit(){
+  if(/[?&]demo\b/.test(location.search)) throw new Error('démo');
+  if(!window.supabase) await loadScript(SB_JS, 7000);
+  sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:'pkce'}});
+  const t = await Promise.race([sb.from('settings').select('key,value'), new Promise((_, j) => setTimeout(() => j(new Error('délai')), 7000))]);
+  if(t.error) throw t.error;
+  ON = true;
+}
+async function srvWho(){
+  const r = await sb.auth.getSession(); const u = r.data.session && r.data.session.user;
+  if(!u) return {state:'out'};
+  const p = await sb.from('profiles').select('*').eq('id', u.id).maybeSingle();
+  if(!p.data || p.data.role === 'user' || u.is_anonymous) return {state:'denied', email:u.email};
+  return {state:'ok', me:Object.assign({email:u.email}, p.data)};
+}
+// Charge tout ce qu'affichent les écrans
+async function srvLoad(){
+  const st = await sb.rpc('admin_stats');
+  if(!st.error && st.data){
+    const d = st.data;
+    K = {users:d.users, newWeek:d.new_week, active:d.active_today, today:d.reports_today, google:d.google};
+    const days = d.days || []; DAYS.length = 0; days.forEach(x => DAYS.push(x.n));
+    HOURS.length = 0; (d.hours || []).forEach(n => HOURS.push(n));
+    BYDEP.length = 0; (d.deps || []).forEach(x => BYDEP.push([x.dep, x.n]));
+    TOP = (d.top || []).map(x => ({name:x.pseudo, vols:x.n, reliab:x.reliab == null ? '–' : x.reliab}));
+  }
+  const us = await sb.rpc('admin_users');
+  if(!us.error){
+    USERS.length = 0;
+    (us.data || []).forEach(u => { const d = new Date(u.created_at); USERS.push({id:u.id, name:u.pseudo, google:u.google, email:u.email || '', since:d, sinceTxt:MONTHS[d.getMonth()] + ' ' + d.getFullYear(), vols:Number(u.total) || 0, reliab:u.reliab == null ? null : Number(u.reliab), role:u.role, banned:u.banned}); });
+  }
+  const since = new Date(Date.now() - 30*864e5).toISOString();
+  const rp = await sb.from('reports').select('*').or('flags.gt.0,hidden.eq.true').gte('created_at', since).order('created_at', {ascending:false}).limit(300);
+  if(!rp.error){
+    const ids = rp.data.map(r => r.id), why = {};
+    if(ids.length){ const fl = await sb.from('flags').select('report_id,reason').in('report_id', ids); (fl.data || []).forEach(f => { (why[f.report_id] = why[f.report_id] || []).push(f.reason === 'faux' || !f.reason ? 'Faux vol' : f.reason); }); }
+    MODQ = rp.data.map(r => ({id:r.id, size:r.size, dir:DIRL[r.dir] || r.dir, by:r.pseudo, uid:r.user_id, where:(r.commune || r.lat.toFixed(2) + ', ' + r.lng.toFixed(2)) + (r.dep ? ' (' + r.dep + ')' : ''), ago:agoTxt(Date.parse(r.created_at)), flags:r.flags, hidden:r.hidden, auto:r.auto_hidden,
+      reasons:Object.entries((why[r.id] || []).reduce((a, x) => (a[x] = (a[x] || 0) + 1, a), {})).map(([k, n]) => n > 1 ? k + ' ×' + n : k)}));
+  }
+  const an = await sb.from('announcements').select('*').eq('active', true).order('created_at', {ascending:false}).limit(1);
+  ANN = !an.error && an.data[0] ? {id:an.data[0].id, text:an.data[0].text, type:an.data[0].type, until:an.data[0].until ? Date.parse(an.data[0].until) : null, at:Date.parse(an.data[0].created_at)} : null;
+  const pa = await sb.from('partners').select('*').order('created_at');
+  if(!pa.error) PARTS = pa.data.map(x => ({id:x.id, name:x.name, text:x.text, link:x.link, deps:x.deps || [], start:x.start_at ? Date.parse(x.start_at) : null, end:x.end_at ? Date.parse(x.end_at) : null, color:x.color, views:x.views, clicks:x.clicks}));
+  const se = await sb.from('settings').select('key,value');
+  if(!se.error){ SETV = {}; se.data.forEach(r => { SETV[r.key] = Number(r.value); }); }
+}
+let TOP = null, PARTS = [];
+
+/* =========================================================
+   CONNEXION
+   ========================================================= */
+// Seule l'empreinte du code est dans la page, pas le code lui-même (protection de démo :
+// en ligne, l'accès sera vérifié par le serveur avec ton compte Google).
+const CODE_HASH = '713f4752f7d0516db9314723d33983a722a772666facb8de3af4ad9852f5a0ec';
+async function sha256(s){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join(''); }
+function enter(){ $('login').style.display = 'none'; $('app').hidden = false; show(location.hash.replace('#','') || 'dash'); }
+$('go').onclick = async () => { let ok = false; try{ ok = (await sha256($('code').value.trim().toLowerCase())) === CODE_HASH; }catch(e){} if(ok){ LS.set('adminPanel', true); LS.set('admin', true); enter(); } else toast('Code incorrect.'); };
+$('code').addEventListener('keydown', e => { if(e.key === 'Enter') $('go').click(); });
+$('out').onclick = async () => { LS.set('adminPanel', false); if(ON) await sb.auth.signOut(); location.hash = ''; location.reload(); };
+(async () => {
+  try{ await srvInit(); }catch(e){ ON = false; }
+  $('lgWait').hidden = true;
+  if(!ON){ $('lgDemo').hidden = false; if(LS.get('adminPanel', false)) enter(); return; }
+  $('lgLive').hidden = false;
+  $('gIn').onclick = () => sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:location.origin + location.pathname}});
+  $('lgOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  const w = await srvWho();
+  if(w.state === 'denied'){
+    $('gIn').hidden = true; $('lgOut').hidden = false;
+    $('lgMsg').textContent = 'Accès refusé.';
+    return;
+  }
+  if(w.state !== 'ok') return;
+  ME = w.me;
+  if(ME.role !== 'admin') document.querySelectorAll('.nav[data-v=ann],.nav[data-v=part],.nav[data-v=set]').forEach(b => b.remove());
+  await srvLoad();
+  enter();
+  setInterval(() => { if(!document.hidden && ['dash','mod'].includes((location.hash || '#dash').slice(1))) refresh(); }, 60000);
+})();
+
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
+const VIEWS = {dash:viewDash, mod:viewMod, users:viewUsers, ann:viewAnn, part:viewPart, set:viewSet};
+function show(v){
+  if(!VIEWS[v] || (ON && !isAdmin() && ['ann','part','set'].includes(v))) v = 'dash';
+  document.querySelectorAll('.nav').forEach(b => b.classList.toggle('sel', b.dataset.v === v));
+  try{ history.replaceState(null, '', '#' + v); }catch(e){}
+  VIEWS[v](); updBadge(); window.scrollTo(0,0);
+}
+document.querySelectorAll('.nav').forEach(b => b.onclick = () => show(b.dataset.v));
+function updBadge(){ const n = MODQ.filter(m => m.flags > 0).length; $('modBd').textContent = n || ''; $('modBd').style.display = n ? '' : 'none'; }
+const demoBar0 = '<div class="demo">&#8505;&#65039; <span><b>Données de démonstration.</b> Une fois le serveur branché, ces chiffres seront ceux de tes vrais utilisateurs. Les annonces, partenaires et réglages, eux, s\'appliquent déjà à l\'appli sur cet appareil.</span></div>';
+const demoBarF = () => ON ? '' : demoBar0;
+
+/* =========================================================
+   TABLEAU DE BORD
+   ========================================================= */
+function barChart(vals, labels, hi, color){
+  const W = 640, H = 200, n = vals.length, bw = W/n, mx = Math.max(...vals, 1);
+  let s = '';
+  for(let g = 0; g <= 4; g++){ const y = 10 + (H-40)*g/4; s += '<line x1="0" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#26301f"/>'; }
+  vals.forEach((v,i) => { const h = Math.max(2, v/mx*(H-40)); s += '<rect x="'+(i*bw+2).toFixed(1)+'" y="'+(H-30-h).toFixed(1)+'" width="'+(bw-4).toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+(i === hi ? '#f0a83a' : color)+'"><title>'+labels[i]+' : '+v+'</title></rect>'; });
+  const stp = Math.ceil(n/8);
+  labels.forEach((l,i) => { if(l && ((i % stp === 0 && n-1-i >= stp/2) || i === n-1)) s += '<text x="'+(i*bw+bw/2).toFixed(1)+'" y="'+(H-10)+'" fill="#9fae96" font-size="11" text-anchor="middle">'+l+'</text>'; });
+  return '<svg class="ch" viewBox="0 0 '+W+' '+H+'">'+s+'</svg>';
+}
+function viewDash(){
+  const tot30 = DAYS.reduce((a,b) => a+b, 0), prev = ON ? 0 : Math.round(tot30*.78);
+  const dl = DAYS.map((_,k) => { if(k === D-1) return 'auj.'; const d = new Date(today - (D-1-k)*864e5); return d.getDate() + '/' + (d.getMonth()+1); });
+  const mxDep = BYDEP.length ? BYDEP[0][1] : 1;
+  const top = ON && TOP ? TOP : USERS.filter(u => !banned().has(u.name)).sort((a,b) => b.vols - a.vols).slice(0,6);
+  const fmt = n => Number(n || 0).toLocaleString('fr-FR');
+  $('main').innerHTML = '<div class="head"><div><h1>Tableau de bord</h1><div class="sub">Vue d\'ensemble de PalombeLive</div></div><div class="act"><button class="btn" id="csv">&#11015;&#65039; Exporter les vols (CSV)</button></div></div>' + demoBarF() +
+    '<div class="grid k4">' +
+      '<div class="card kpi"><small>Chasseurs inscrits</small><b>' + fmt(K.users) + '</b><div class="tr up">+' + fmt(K.newWeek) + ' cette semaine</div></div>' +
+      '<div class="card kpi"><small>Actifs aujourd\'hui</small><b>' + fmt(K.active) + '</b><div class="tr' + (ON ? '' : ' up') + '">' + (ON ? fmt(K.google) + ' comptes Google au total' : '+12 % vs hier') + '</div></div>' +
+      '<div class="card kpi"><small>Vols signalés aujourd\'hui</small><b>' + DAYS[D-1] + '</b><div class="tr">' + tot30.toLocaleString('fr-FR') + ' sur 30 jours</div></div>' +
+      '<div class="card kpi"><small>À modérer</small><b style="color:' + (MODQ.some(m => m.flags) ? 'var(--red)' : 'inherit') + '">' + MODQ.filter(m => m.flags).length + '</b><div class="tr"><a href="#mod" id="toMod">Ouvrir la file</a></div></div>' +
+    '</div>' +
+    '<div class="grid c2" style="margin-top:14px">' +
+      '<div class="card"><h3>Vols signalés · 30 derniers jours</h3>' + barChart(DAYS, dl, DAYS.indexOf(Math.max(...DAYS)), '#6b5a33') + '<div class="hint">Meilleur jour en orange. ' + (tot30 > prev ? '<span class="up">+' + Math.round((tot30/prev-1)*100) + ' %</span> par rapport aux 30 jours précédents.' : '') + '</div></div>' +
+      '<div class="card"><h3>Par département · 30 jours</h3><div class="bars">' + (BYDEP.length ? '' : '<div class="empty">Pas encore de vols.</div>') + BYDEP.map(([k,v]) => '<div class="bar"><span>' + esc(DEPS[k] || 'Département') + ' (' + k + ')</span><i style="width:' + Math.round(v/mxDep*100) + '%"></i><b>' + v + '</b></div>').join('') + '</div></div>' +
+    '</div>' +
+    '<div class="grid c2" style="margin-top:14px">' +
+      '<div class="card"><h3>Heures de signalement · moyenne de la saison</h3>' + barChart(HOURS, HOURS.map((_,h) => h + ' h'), HOURS.indexOf(Math.max(...HOURS)), '#3f5a6b') + '<div class="hint">C\'est à ce moment-là que la carte doit être la plus fiable : c\'est aussi le meilleur créneau pour une annonce.</div></div>' +
+      '<div class="card"><h3>Meilleurs signaleurs</h3><table><tbody>' + top.map((u,i) => '<tr><td style="width:24px;color:var(--amber);font-weight:900">' + (i+1) + '</td><td><div class="who"><div class="av">' + esc(u.name[0].toUpperCase()) + '</div><div>' + esc(u.name) + '<small>' + (u.reliab == null || u.reliab === '–' ? 'fiabilité à venir' : 'fiable à ' + u.reliab + ' %') + '</small></div></div></td><td style="text-align:right;font-weight:800">' + u.vols + '</td></tr>').join('') + (top.length ? '' : '<tr><td class="empty">Pas encore de vols.</td></tr>') + '</tbody></table></div>' +
+    '</div>';
+  $('toMod').onclick = e => { e.preventDefault(); show('mod'); };
+  $('csv').onclick = exportCsv;
+}
+async function exportCsv(){
+  const rows = [['date','heure','commune','departement','taille','direction','signale_par','confirmations']];
+  if(ON){
+    const d = await call(sb.from('reports').select('*').gte('created_at', new Date(Date.now() - 30*864e5).toISOString()).order('created_at', {ascending:false}).limit(10000));
+    d.forEach(r => { const t = new Date(r.created_at); rows.push([t.toLocaleDateString('fr-FR'), t.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}), r.commune || '', r.dep || '', SIZES[r.size][0], DIRL[r.dir] || r.dir, r.pseudo, r.conf]); });
+  } else {
+  const dirs = ['Sud-Ouest','Sud','Ouest','Sud-Est','Nord','Est','Posé'];
+  const coms = [['Saint-Sever','40'],['Hagetmau','40'],['Orthez','64'],['Aire-sur-l\'Adour','40'],['Nogaro','32'],['Captieux','33'],['Tartas','40']];
+  for(let i = 0; i < DAYS[D-1]; i++){
+    const c = coms[i % coms.length], h = 7 + (i*7) % 6, m = (i*17) % 60;
+    rows.push([new Date().toLocaleDateString('fr-FR'), String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0'), c[0], c[1], ['Quelques oiseaux','Vol moyen','Gros vol'][i % 3], dirs[i % dirs.length], NAMES[i % 12], (i*3) % 5]);
+  }
+  }
+  const csv = rows.map(r => r.map(x => '"' + String(x).replace(/"/g,'""') + '"').join(';')).join('\n');
+  try{
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + csv], {type:'text/csv;charset=utf-8'}));
+    a.download = 'palombelive-vols-' + new Date().toISOString().slice(0,10) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('&#11015;&#65039; Export lancé (' + (rows.length - 1) + ' vols). S\'ouvre dans Excel.');
+  }catch(e){ toast('Téléchargement bloqué dans cet aperçu.'); }
+}
+
+/* =========================================================
+   MODÉRATION
+   ========================================================= */
+let modF = 'todo';
+function viewMod(){
+  const b = banned(), lim = settings().flagLimit;
+  const list = MODQ.filter(m => modF === 'all' || (modF === 'hidden' ? m.hidden : m.flags > 0));
+  $('main').innerHTML = '<div class="head"><div><h1>Modération</h1><div class="sub">Un vol signalé ' + lim + ' fois comme faux est masqué automatiquement. Tu décides ensuite.</div></div></div>' + demoBarF() +
+    '<div class="tbar"><div class="chips"><button class="chip' + (modF === 'todo' ? ' sel' : '') + '" data-f="todo">À traiter (' + MODQ.filter(m => m.flags).length + ')</button><button class="chip' + (modF === 'hidden' ? ' sel' : '') + '" data-f="hidden">Masqués (' + MODQ.filter(m => m.hidden).length + ')</button><button class="chip' + (modF === 'all' ? ' sel' : '') + '" data-f="all">Tout</button></div></div>' +
+    '<div class="card">' + (list.length ? list.map(m => '<div class="mod"><div class="dot" style="background:' + SIZES[m.size][1] + '">' + (m.flags || '&#10003;') + '</div><div><b>' + SIZES[m.size][0] + ' → ' + esc(m.dir) + '</b><small>' + esc(m.where) + ' · ' + m.ago + ' · par <b style="display:inline;font-size:inherit">' + esc(m.by) + '</b>' + (b.has(m.by) ? ' <span class="tag r">banni</span>' : '') + '<br>' +
+      (m.flags ? '<span class="tag r">&#9873; ' + m.flags + ' signalement' + (m.flags > 1 ? 's' : '') + '</span> ' + m.reasons.map(r => '<span class="tag">' + esc(r) + '</span>').join(' ') : '<span class="tag g">traité</span>') + (m.hidden ? ' <span class="tag a">' + (m.auto ? 'masqué automatiquement' : 'masqué') + '</span>' : '') + '</small></div>' +
+      '<div class="acts">' + (m.flags ? '<button class="btn sm" data-ok="' + m.id + '">Vol correct</button>' : '') + (m.hidden ? '<button class="btn sm" data-un="' + m.id + '">Rétablir</button>' : '<button class="btn sm red" data-hide="' + m.id + '">Masquer</button>') + (b.has(m.by) ? '' : '<button class="btn sm red" data-ban="' + esc(m.by) + '">Bannir l\'auteur</button>') + '</div></div>').join('') : '<div class="empty">Rien à traiter &#128077;</div>') + '</div>';
+  const M = id => MODQ.find(m => m.id === id);
+  document.querySelectorAll('[data-f]').forEach(x => x.onclick = () => { modF = x.dataset.f; viewMod(); });
+  if(ON){
+    const up = (id, v, msg) => call(sb.from('reports').update(v).eq('id', id), msg).then(refresh, () => {});
+    document.querySelectorAll('[data-ok]').forEach(x => x.onclick = () => up(x.dataset.ok, {hidden:false, flags:0, auto_hidden:false}, 'Vol validé et rétabli.'));
+    document.querySelectorAll('[data-hide]').forEach(x => x.onclick = () => up(x.dataset.hide, {hidden:true, flags:0}, 'Vol masqué pour tout le monde.'));
+    document.querySelectorAll('[data-un]').forEach(x => x.onclick = () => up(x.dataset.un, {hidden:false}, 'Vol rétabli.'));
+    document.querySelectorAll('[data-ban]').forEach(x => x.onclick = () => { const m = MODQ.find(q => q.by === x.dataset.ban); call(sb.from('profiles').update({banned:true}).eq('id', m.uid), '&#128683; ' + esc(x.dataset.ban) + ' est banni : ses vols sont masqués.').then(refresh, () => {}); });
+    return;
+  }
+  document.querySelectorAll('[data-ok]').forEach(x => x.onclick = () => { const m = M(x.dataset.ok); m.flags = 0; m.hidden = false; toast('Vol validé et rétabli.'); viewMod(); updBadge(); });
+  document.querySelectorAll('[data-hide]').forEach(x => x.onclick = () => { const m = M(x.dataset.hide); m.hidden = true; m.auto = false; m.flags = 0; toast('Vol masqué pour tout le monde.'); viewMod(); updBadge(); });
+  document.querySelectorAll('[data-un]').forEach(x => x.onclick = () => { const m = M(x.dataset.un); m.hidden = false; m.flags = 0; toast('Vol rétabli.'); viewMod(); updBadge(); });
+  document.querySelectorAll('[data-ban]').forEach(x => x.onclick = () => { const s = banned(); s.add(x.dataset.ban); setBanned(s); MODQ.filter(m => m.by === x.dataset.ban).forEach(m => { m.hidden = true; m.flags = 0; }); toast('&#128683; ' + esc(x.dataset.ban) + ' est banni : ses vols sont masqués.'); viewMod(); updBadge(); });
+}
+
+/* =========================================================
+   UTILISATEURS
+   ========================================================= */
+let uF = 'all', uQ = '';
+function viewUsers(){
+  const b = banned(), ro = roles();
+  const q = uQ.toLowerCase();
+  const ro0 = ro;
+  const list = USERS.filter(u => (!q || u.name.toLowerCase().includes(q) || u.email.includes(q)) &&
+    (uF === 'all' || (uF === 'google' && u.google) || (uF === 'guest' && !u.google) || (uF === 'mod' && ro[u.name] === 'mod') || (uF === 'ban' && b.has(u.name))));
+  $('main').innerHTML = '<div class="head"><div><h1>Utilisateurs</h1><div class="sub">' + USERS.length + (ON ? ' comptes' : ' comptes affichés dans la démo') + ' · ' + USERS.filter(u => u.google).length + ' connectés avec Google</div></div></div>' + demoBarF() +
+    '<div class="tbar"><input class="in" id="uq" placeholder="Rechercher un pseudo ou un e-mail" value="' + esc(uQ) + '"><div class="chips">' +
+      [['all','Tous'],['google','Google'],['guest','Invités'],['mod','Modérateurs'],['ban','Bannis']].map(([k,l]) => '<button class="chip' + (uF === k ? ' sel' : '') + '" data-uf="' + k + '">' + l + '</button>').join('') + '</div></div>' +
+    '<div class="card" style="padding:6px 8px;overflow-x:auto"><table><thead><tr><th>Chasseur</th><th class="hide-m">Compte</th><th class="hide-m">Inscrit</th><th>Vols</th><th class="hide-m">Fiabilité</th><th>Statut</th><th></th></tr></thead><tbody>' +
+    (list.length ? list.map(u => '<tr><td><div class="who"><div class="av">' + esc(u.name[0].toUpperCase()) + '</div><div>' + esc(u.name) + '<small>' + (u.google ? esc(u.email) : 'sans compte') + '</small></div></div></td>' +
+      '<td class="hide-m">' + (u.google ? '<span class="tag b">Google</span>' : '<span class="tag">Invité</span>') + '</td><td class="hide-m">' + u.sinceTxt + '</td><td><b>' + u.vols + '</b></td>' +
+      '<td class="hide-m">' + (u.reliab == null ? '<span class="tag">–</span>' : '<span class="tag ' + (u.reliab >= 85 ? 'g' : u.reliab < 50 ? 'r' : 'a') + '">' + u.reliab + ' %</span>') + '</td>' +
+      '<td>' + (b.has(u.name) ? '<span class="tag r">Banni</span>' : ro[u.name] === 'admin' ? '<span class="tag b">Admin</span>' : ro[u.name] === 'mod' ? '<span class="tag a">Modérateur</span>' : '<span class="tag g">Actif</span>') + '</td>' +
+      '<td><div class="acts">' + (ro[u.name] === 'admin' ? '' : b.has(u.name) ? '<button class="btn sm" data-unban="' + esc(u.name) + '">Débannir</button>' : '<button class="btn sm red" data-ban="' + esc(u.name) + '">Bannir</button>') +
+      (u.google && !b.has(u.name) && ro[u.name] !== 'admin' && isAdmin() ? '<button class="btn sm" data-role="' + esc(u.name) + '">' + (ro[u.name] === 'mod' ? 'Retirer modérateur' : 'Nommer modérateur') + '</button>' : '') + '</div></td></tr>').join('')
+      : '<tr><td colspan="7" class="empty">Aucun utilisateur trouvé.</td></tr>') + '</tbody></table></div>' +
+    '<p class="hint" style="margin-top:12px">Seuls les comptes Google peuvent devenir modérateurs : un invité n\'a pas d\'identité vérifiable.</p>';
+  $('uq').oninput = e => { uQ = e.target.value; const p = e.target.selectionStart; viewUsers(); const n = $('uq'); n.focus(); n.setSelectionRange(p,p); };
+  document.querySelectorAll('[data-uf]').forEach(x => x.onclick = () => { uF = x.dataset.uf; viewUsers(); });
+  if(ON){
+    const up = (n, v, msg) => { const u = userByName(n); return call(sb.from('profiles').update(v).eq('id', u.id), msg).then(refresh, () => {}); };
+    document.querySelectorAll('[data-ban]').forEach(x => x.onclick = () => up(x.dataset.ban, {banned:true}, '&#128683; ' + esc(x.dataset.ban) + ' est banni.'));
+    document.querySelectorAll('[data-unban]').forEach(x => x.onclick = () => up(x.dataset.unban, {banned:false}, esc(x.dataset.unban) + ' est débanni.'));
+    document.querySelectorAll('[data-role]').forEach(x => x.onclick = () => { const n = x.dataset.role, mod = ro0[n] === 'mod'; up(n, {role:mod ? 'user' : 'mod'}, mod ? esc(n) + ' n\'est plus modérateur.' : '&#128737;&#65039; ' + esc(n) + ' est maintenant modérateur.'); });
+    return;
+  }
+  document.querySelectorAll('[data-ban]').forEach(x => x.onclick = () => { const s = banned(); s.add(x.dataset.ban); setBanned(s); const r = roles(); delete r[x.dataset.ban]; LS.set('roles', r); toast('&#128683; ' + esc(x.dataset.ban) + ' est banni.'); viewUsers(); });
+  document.querySelectorAll('[data-unban]').forEach(x => x.onclick = () => { const s = banned(); s.delete(x.dataset.unban); setBanned(s); toast(esc(x.dataset.unban) + ' est débanni.'); viewUsers(); });
+  document.querySelectorAll('[data-role]').forEach(x => x.onclick = () => { const r = roles(), n = x.dataset.role; if(r[n] === 'mod') delete r[n]; else r[n] = 'mod'; LS.set('roles', r); toast(r[n] ? '&#128737;&#65039; ' + esc(n) + ' est maintenant modérateur.' : esc(n) + ' n\'est plus modérateur.'); viewUsers(); });
+}
+
+/* =========================================================
+   ANNONCES (bandeau affiché en haut de l'appli)
+   ========================================================= */
+function annPreview(a){ return '<div class="annp' + (a.type === 'imp' ? ' imp' : '') + '"><span style="font-size:18px">' + (a.type === 'imp' ? '&#9888;&#65039;' : '&#128227;') + '</span><span style="flex:1">' + esc(a.text) + '</span><span style="color:var(--muted);font-size:18px">&times;</span></div>'; }
+function viewAnn(){
+  const cur = ON ? ANN : LS.get('announce', null), live = cur && cur.text && (!cur.until || Date.now() <= cur.until);
+  $('main').innerHTML = '<div class="head"><div><h1>Annonces</h1><div class="sub">Un message affiché en haut de l\'appli pour tous les chasseurs.</div></div></div>' +
+    '<div class="grid c2e">' +
+      '<div class="card"><h3>Nouvelle annonce</h3>' +
+        '<div class="field"><label>Message</label><textarea class="in" id="aT" maxlength="140" placeholder="Ex. Rappel : la chasse à la palombe ferme le 10 février dans la plupart des départements."></textarea><span class="hint" id="aC">0 / 140</span></div>' +
+        '<div class="row2"><div class="field"><label>Type</label><select class="in" id="aY"><option value="info">Information</option><option value="imp">Important</option></select></div>' +
+        '<div class="field"><label>Afficher jusqu\'au</label><input class="in" id="aU" type="date"></div></div>' +
+        '<div class="field"><label>Aperçu dans l\'appli</label><div id="aP">' + annPreview({text:'Ton message apparaîtra ici.', type:'info'}) + '</div></div>' +
+        '<button class="btn pri" id="aGo" style="width:100%">&#128227; Publier l\'annonce</button></div>' +
+      '<div class="card"><h3>Annonce en cours</h3>' + (live ? annPreview(cur) + '<p class="hint">Publiée le ' + new Date(cur.at).toLocaleString('fr-FR', {dateStyle:'short', timeStyle:'short'}) + (cur.until ? ' · jusqu\'au ' + new Date(cur.until).toLocaleDateString('fr-FR') : ' · sans date de fin') + '. Chaque chasseur peut la fermer de son côté.</p><button class="btn red" id="aDel">Retirer l\'annonce</button>' : '<div class="empty">Aucune annonce en ligne.</div>') +
+        '<h3 style="margin-top:22px">Idées</h3><p class="hint">Fermeture de la chasse, rappel de sécurité, nouvelle fonction, appel aux signalements un matin de gros passage, remerciement en fin de saison…</p></div>' +
+    '</div>';
+  const prev = () => { $('aC').textContent = $('aT').value.length + ' / 140'; $('aP').innerHTML = annPreview({text:$('aT').value || 'Ton message apparaîtra ici.', type:$('aY').value}); };
+  $('aT').oninput = prev; $('aY').onchange = prev;
+  $('aGo').onclick = () => {
+    const text = $('aT').value.trim(); if(!text){ toast('Écris d\'abord le message.'); return; }
+    const u = $('aU').value ? new Date($('aU').value + 'T23:59:59').getTime() : null;
+    if(ON){
+      (async () => {
+        await call(sb.from('announcements').update({active:false}).eq('active', true));
+        await call(sb.from('announcements').insert({text, type:$('aY').value, until:u ? new Date(u).toISOString() : null}), '&#128227; Annonce publiée pour tous les chasseurs.');
+        await refresh();
+      })().catch(() => {});
+      return;
+    }
+    LS.set('announce', {id:'a' + Date.now().toString(36), text, type:$('aY').value, until:u, at:Date.now()});
+    toast('&#128227; Annonce publiée. Elle s\'affiche à l\'ouverture de l\'appli.'); viewAnn();
+  };
+  if($('aDel')) $('aDel').onclick = () => { if(ON){ call(sb.from('announcements').update({active:false}).eq('id', cur.id), 'Annonce retirée.').then(refresh, () => {}); return; } LS.set('announce', null); toast('Annonce retirée.'); viewAnn(); };
+}
+
+/* =========================================================
+   PARTENAIRES (encart « partenaire du secteur »)
+   ========================================================= */
+let editP = null;
+function pStatus(p){ const n = Date.now(); if(p.start && n < p.start) return ['Programmé','b']; if(p.end && n > p.end) return ['Terminé','']; return ['En ligne','g']; }
+function partnerCard(p){ return '<div class="partner" style="--pc:' + esc(p.color || '#f0a83a') + '"><div class="pl">' + esc((p.name || '?')[0].toUpperCase()) + '</div><div class="tx"><small>Partenaire du secteur</small><b>' + esc(p.name || 'Nom du partenaire') + '</b><span>' + esc(p.text || 'Ton accroche ici') + '</span></div><span class="btn sm" style="pointer-events:none">Voir</span></div>'; }
+function viewPart(){
+  const ps = partners(), st = pstats();
+  const f = editP ? ps.find(p => p.id === editP) || {} : {};
+  const d = t => t ? new Date(t).toISOString().slice(0,10) : '';
+  $('main').innerHTML = '<div class="head"><div><h1>Partenaires</h1><div class="sub">Armureries, magasins de chasse, gîtes… mis en avant dans les départements que tu choisis.</div></div></div>' +
+    '<div class="warn">&#9888;&#65039; <span><b>Avant de mettre un partenaire payant en ligne</b> : dès qu\'il y a de la publicité, l\'offre gratuite de la météo (Open-Meteo) n\'est plus autorisée. Il faudra passer à leur offre commerciale à ce moment-là.</span></div>' +
+    '<div class="grid c2e">' +
+      '<div class="card"><h3>' + (editP ? 'Modifier le partenaire' : 'Nouveau partenaire') + '</h3>' +
+        '<div class="field"><label>Nom</label><input class="in" id="pN" maxlength="40" placeholder="Ex. Armurerie du Marsan" value="' + esc(f.name || '') + '"></div>' +
+        '<div class="field"><label>Accroche</label><input class="in" id="pT" maxlength="80" placeholder="Ex. -10 % sur les appelants avec le code PALOMBE" value="' + esc(f.text || '') + '"></div>' +
+        '<div class="field"><label>Lien (site, page Facebook, Google Maps…)</label><input class="in" id="pL" type="url" placeholder="https://" value="' + esc(f.link || '') + '"></div>' +
+        '<div class="field"><label>Départements (numéros séparés par des virgules, ou « tous »)</label><input class="in" id="pD" placeholder="40, 64" value="' + esc((f.deps || []).join(', ')) + '"></div>' +
+        '<div class="row2"><div class="field"><label>Début</label><input class="in" id="pS" type="date" value="' + d(f.start) + '"></div><div class="field"><label>Fin</label><input class="in" id="pE" type="date" value="' + d(f.end) + '"></div></div>' +
+        '<div class="field"><label>Couleur</label><input class="in" id="pC" type="color" value="' + esc(f.color || '#f0a83a') + '" style="height:46px;padding:4px"></div>' +
+        '<div class="field"><label>Aperçu dans l\'appli</label><div id="pP">' + partnerCard(f) + '</div></div>' +
+        '<div style="display:flex;gap:8px"><button class="btn pri" id="pGo" style="flex:1">' + (editP ? 'Enregistrer' : '&#129309; Ajouter le partenaire') + '</button>' + (editP ? '<button class="btn" id="pCancel">Annuler</button>' : '') + '</div></div>' +
+      '<div class="card"><h3>Partenaires (' + ps.length + ')</h3>' + (ps.length ? ps.map(p => { const s = st[p.id] || {views:0, clicks:0}, [sl, sc] = pStatus(p); return '<div style="padding:12px 0;border-bottom:1px solid var(--line)">' + partnerCard(p) +
+          '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><span class="tag ' + sc + '">' + sl + '</span><span class="tag">' + ((p.deps || []).includes('tous') ? 'Toute la France' : (p.deps || []).join(', ')) + '</span><span class="hint">' + s.views + ' vue' + (s.views > 1 ? 's' : '') + ' · ' + s.clicks + ' clic' + (s.clicks > 1 ? 's' : '') + (s.views ? ' · ' + Math.round(s.clicks/s.views*100) + ' %' : '') + '</span>' +
+          '<span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm" data-ed="' + p.id + '">Modifier</button><button class="btn sm red" data-del="' + p.id + '">Supprimer</button></span></div></div>'; }).join('')
+        : '<div class="empty">Aucun partenaire pour l\'instant.<br>Ajoute ton premier commerce pour voir l\'encart dans l\'appli.</div>') +
+        '<p class="hint" style="margin-top:12px">L\'encart apparaît dans « Conditions du jour » et dans la liste des vols, pour les chasseurs du département choisi. Les vues et les clics te serviront à montrer les résultats au commerçant.</p></div>' +
+    '</div>';
+  const cur = () => ({name:$('pN').value.trim(), text:$('pT').value.trim(), link:$('pL').value.trim(), color:$('pC').value});
+  ['pN','pT','pC'].forEach(i => $(i).oninput = () => { $('pP').innerHTML = partnerCard(cur()); });
+  $('pGo').onclick = () => {
+    const c = cur();
+    const deps = $('pD').value.toLowerCase().split(/[\s,;]+/).map(x => x.trim().toUpperCase()).filter(Boolean).map(x => x === 'TOUS' ? 'tous' : x.padStart(2,'0'));
+    if(!c.name || !deps.length){ toast('Indique au moins le nom et un département.'); return; }
+    if(c.link && !/^https?:\/\//i.test(c.link)) c.link = 'https://' + c.link;
+    const p = Object.assign(c, {deps, start:$('pS').value ? new Date($('pS').value + 'T00:00:00').getTime() : null, end:$('pE').value ? new Date($('pE').value + 'T23:59:59').getTime() : null});
+    if(ON){
+      const row = {name:p.name, text:p.text || null, link:p.link || null, deps:p.deps, color:/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#f0a83a',
+        start_at:p.start ? new Date(p.start).toISOString() : null, end_at:p.end ? new Date(p.end).toISOString() : null};
+      const q = editP ? sb.from('partners').update(row).eq('id', editP) : sb.from('partners').insert(row);
+      call(q, editP ? 'Partenaire mis à jour.' : '&#129309; Partenaire ajouté.').then(() => { editP = null; return refresh(); }, () => {});
+      return;
+    }
+    let all = partners();
+    if(editP){ all = all.map(x => x.id === editP ? Object.assign(x, p) : x); toast('Partenaire mis à jour.'); }
+    else { p.id = 'p' + Date.now().toString(36); all.push(p); toast('&#129309; Partenaire ajouté. Ouvre l\'appli pour voir l\'encart.'); }
+    LS.set('partners', all); editP = null; viewPart();
+  };
+  if($('pCancel')) $('pCancel').onclick = () => { editP = null; viewPart(); };
+  document.querySelectorAll('[data-ed]').forEach(x => x.onclick = () => { editP = x.dataset.ed; viewPart(); });
+  document.querySelectorAll('[data-del]').forEach(x => x.onclick = () => {
+    if(!x.classList.contains('arm')){ x.classList.add('arm'); x.textContent = 'Confirmer ?'; return; }
+    if(ON){ call(sb.from('partners').delete().eq('id', x.dataset.del), 'Partenaire supprimé.').then(refresh, () => {}); return; }
+    LS.set('partners', partners().filter(p => p.id !== x.dataset.del)); toast('Partenaire supprimé.'); viewPart();
+  });
+}
+
+/* =========================================================
+   RÉGLAGES (lus par l'appli à l'ouverture)
+   ========================================================= */
+const SETS = [
+  ['blurMeters','Zone de floutage','Rayon autour d\'un vol pour cacher la position exacte du chasseur.','m',1000,10000,500],
+  ['cooldownSec','Délai entre deux signalements','Limite les envois en rafale par une même personne.','s',0,600,10],
+  ['flagLimit','Masquage automatique','Nombre de « faux signalement » avant de masquer un vol.','fois',2,10,1],
+  ['trackKm','Longueur des trajectoires','Les pointillés qui montrent le trajet probable d\'un vol.','km',2,30,1],
+  ['groupKm','Regroupement : distance','Deux signalements plus proches que ça peuvent être le même vol.','km',1,10,.5],
+  ['groupMin','Regroupement : délai','… et signalés à moins de ce délai d\'écart.','min',5,60,5]
+];
+function viewSet(){
+  const s = settings();
+  $('main').innerHTML = '<div class="head"><div><h1>Réglages</h1><div class="sub">S\'appliquent à l\'appli à sa prochaine ouverture.</div></div><div class="act"><button class="btn" id="sRst">Valeurs par défaut</button><button class="btn pri" id="sGo">Enregistrer</button></div></div>' +
+    '<div class="card">' + SETS.map(([k,l,h,u,mn,mx,st]) => '<div class="set"><div><b>' + l + '</b><small>' + h + ' Par défaut : ' + DEFAULTS[k] + ' ' + u + '.</small></div><div style="display:flex;align-items:center;gap:8px"><input class="in" type="number" id="s_' + k + '" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + s[k] + '"><span class="hint">' + u + '</span></div></div>').join('') + '</div>';
+  $('sGo').onclick = () => {
+    const out = {};
+    for(const [k,l,,,mn,mx] of SETS){ const v = parseFloat($('s_' + k).value); if(isNaN(v) || v < mn || v > mx){ toast(esc(l) + ' : entre ' + mn + ' et ' + mx + '.'); return; } out[k] = v; }
+    if(ON){ call(sb.from('settings').upsert(Object.entries(out).map(([key, value]) => ({key, value}))), '&#9989; Réglages enregistrés : ils s\'appliquent à l\'ouverture de l\'appli, pour tout le monde.').then(refresh, () => {}); return; }
+    LS.set('settings', out); toast('&#9989; Réglages enregistrés. Recharge l\'appli pour les appliquer.');
+  };
+  $('sRst').onclick = () => { if(ON){ call(sb.from('settings').upsert(Object.entries(DEFAULTS).map(([key, value]) => ({key, value}))), 'Valeurs par défaut rétablies.').then(refresh, () => {}); return; } LS.set('settings', {}); toast('Valeurs par défaut rétablies.'); viewSet(); };
+}
+</script>
+</body>
+</html>
