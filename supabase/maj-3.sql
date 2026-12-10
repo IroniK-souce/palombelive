@@ -20,7 +20,7 @@ begin
   if sec is null or url is null then raise exception 'Les notifications ne sont pas configurées'; end if;
   for batch in
     select jsonb_agg(jsonb_build_object('endpoint', endpoint, 'p256dh', p256dh, 'auth', auth,
-             'title', '📣 PalombeLive', 'body', left(trim(p_text), 180), 'url', './', 'tag', 'annonce'))
+             'title', '📣 ' || left(trim(p_text), 120), 'body', '', 'url', './', 'tag', 'annonce'))
       from (select endpoint, p256dh, auth, (row_number() over (order by endpoint) - 1) / 1000 as g from push_subs) s
      group by g
   loop
