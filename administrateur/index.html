@@ -559,6 +559,27 @@ function viewSet(){
     if(ON){ call(sb.from('settings').upsert(Object.entries(out).map(([key, value]) => ({key, value}))), '&#9989; Réglages enregistrés : ils s\'appliquent à l\'ouverture de l\'appli, pour tout le monde.').then(refresh, () => {}); return; }
     LS.set('settings', out); toast('&#9989; Réglages enregistrés. Recharge l\'appli pour les appliquer.');
   };
+  // --- Notifications : clés générées ici, dans ce navigateur (rien n'est envoyé)
+  $('main').insertAdjacentHTML('beforeend', '<div class="card" style="margin-top:14px"><h3>Notifications : préparer les clés</h3>' +
+    '<div class="hint" style="margin-bottom:10px">À faire une seule fois. Les clés sont créées dans ce navigateur et ne sont envoyées nulle part.</div>' +
+    '<button class="btn pri" id="vkGo">Générer les clés</button><div id="vkOut"></div></div>');
+  $('vkGo').onclick = async () => {
+    const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    const kp = await crypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign','verify']);
+    const pub = b64(await crypto.subtle.exportKey('raw', kp.publicKey));
+    const priv = (await crypto.subtle.exportKey('jwk', kp.privateKey)).d;
+    const sec = b64(crypto.getRandomValues(new Uint8Array(24)));
+    const sql = "insert into private.secrets(key, value) values\n  ('push_secret', '" + sec + "'),\n  ('push_url', '" + SB_URL + "/functions/v1/notify')\non conflict (key) do update set value = excluded.value;";
+    const row = (l, v, h) => '<div style="margin-top:12px"><b>' + l + '</b>' + (h ? ' <small style="color:var(--muted)">' + h + '</small>' : '') +
+      '<div style="display:flex;gap:6px;margin-top:4px"><textarea class="in" readonly rows="' + (v.includes('\n') ? 4 : 1) + '" style="flex:1;font:12px monospace;resize:none">' + esc(v) + '</textarea><button class="btn" data-cp="' + esc(v) + '">Copier</button></div></div>';
+    $('vkOut').innerHTML =
+      row('VAPID_PUBLIC', pub, 'secret Supabase + à m\'envoyer (clé publique)') +
+      row('VAPID_PRIVATE', priv, 'secret Supabase uniquement, ne la partage pas') +
+      row('PUSH_SECRET', sec, 'secret Supabase uniquement') +
+      row('SQL à lancer', sql, 'SQL Editor → Run') +
+      '<div class="hint" style="margin-top:10px">&#9888;&#65039; Garde cette page ouverte jusqu\'à la fin : si tu la quittes, il faudra tout refaire avec de nouvelles clés.</div>';
+    $('vkOut').querySelectorAll('[data-cp]').forEach(x => x.onclick = () => navigator.clipboard.writeText(x.dataset.cp).then(() => toast('Copié.')));
+  };
   $('sRst').onclick = () => { if(ON){ call(sb.from('settings').upsert(Object.entries(DEFAULTS).map(([key, value]) => ({key, value}))), 'Valeurs par défaut rétablies.').then(refresh, () => {}); return; } LS.set('settings', {}); toast('Valeurs par défaut rétablies.'); viewSet(); };
 }
 </script>

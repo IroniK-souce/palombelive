@@ -394,7 +394,7 @@ const CONFIG = { demo: true, blurMeters: 3000, cooldownSec: 60, trackKm: 8, grou
   supabaseUrl: 'https://bzfugotgeieiviwqpamk.supabase.co',
   supabaseKey: 'sb_publishable_4wF8vWOTUtjNID9stguxsA_pgcQcna_',
   // Notifications : clé publique (la clé privée reste dans Supabase)
-  vapidPublic: 'BKCr61Rx_HPpXHZssAXicMsZehYqzoHk2EEWmxFOdP5H4ID9gyfvJ-N5Jnl_DYP_4V6hMcs2jSrYiTU9Dhg8jZc',
+  vapidPublic: '',
   // Anti-robots Cloudflare Turnstile : « site key » publique (vide = désactivé)
   turnstileKey: '' };
 
@@ -2116,6 +2116,7 @@ async function pushSave(sub){
 }
 async function pushOn(){
   if(!LIVE.on) throw new Error('Les notifications fonctionnent sur la version en ligne.');
+  if(!CONFIG.vapidPublic) throw new Error('Les notifications arrivent très bientôt.');
   if(!pushCapable()) throw new Error(IS_IOS ? 'Sur iPhone : ajoute d\'abord PalombeLive à l\'écran d\'accueil, puis ouvre-la depuis son icône.' : 'Ce navigateur ne gère pas les notifications.');
   if(IS_IOS && !STANDALONE) throw new Error('Sur iPhone : ajoute d\'abord PalombeLive à l\'écran d\'accueil, puis ouvre-la depuis son icône.');
   if(!S.me){
