@@ -392,7 +392,11 @@ const CONFIG = { demo: true, blurMeters: 3000, cooldownSec: 60, trackKm: 8, grou
   // Serveur Supabase. Ces deux valeurs sont publiques (faites pour être dans le site).
   // Ne jamais mettre ici la clé secrète « sb_secret_… ».
   supabaseUrl: 'https://bzfugotgeieiviwqpamk.supabase.co',
-  supabaseKey: 'sb_publishable_4wF8vWOTUtjNID9stguxsA_pgcQcna_' };
+  supabaseKey: 'sb_publishable_4wF8vWOTUtjNID9stguxsA_pgcQcna_',
+  // Notifications : clé publique (la clé privée reste dans Supabase)
+  vapidPublic: 'BKCr61Rx_HPpXHZssAXicMsZehYqzoHk2EEWmxFOdP5H4ID9gyfvJ-N5Jnl_DYP_4V6hMcs2jSrYiTU9Dhg8jZc',
+  // Anti-robots Cloudflare Turnstile : « site key » publique (vide = désactivé)
+  turnstileKey: '' };
 
 /* ---------- constantes ---------- */
 const SIZES = {
@@ -472,6 +476,7 @@ const S = {
   history: LS.get('history', []),             // tous mes signalements
   following: new Set(LS.get('following', [])),
   notifFollow: LS.get('notifFollow', true),
+  push: LS.get('push', false),
   publicProfile: LS.get('publicProfile', true),
   whoF: LS.get('whoF', 'all')
 };
@@ -1222,8 +1227,10 @@ function openProfile(){
     '<div class="label">Badges</div><div class="badges">' + B.map(b => '<div class="bdg' + (b[3] ? '' : ' off') + '"><span class="bi">' + b[0] + '</span><div><b>' + b[1] + '</b><small>' + b[2] + '</small></div></div>').join('') + '</div>' +
     '<div class="label">Classement du jour</div>' + (rows || '<div class="empty">Pas encore de vols aujourd\'hui.</div>') +
     '<button class="secondary" id="pfHist">&#128203; Mon historique</button>' +
-    '<button class="secondary" id="pfBack">&#8592; Menu</button>');
+    '<button class="secondary" id="pfBack">&#8592; Menu</button>' +
+    (LIVE.on && LIVE.profile ? '<button class="ghost" id="pfDel" style="color:#e0573a">Supprimer mon compte</button>' : ''));
   $('pfBack').onclick = openMenu;
+  if($('pfDel')) $('pfDel').onclick = askDeleteAccount;
   $('pfHist').onclick = $('kHist').onclick = () => { listTab = 'mine'; openSheetKind = null; renderList(); };
   $('kFol').onclick = openFollowing;
   $('pubTg').onclick = () => { S.publicProfile = !S.publicProfile; LS.set('publicProfile', S.publicProfile); $('pubTg').classList.toggle('on', S.publicProfile); if(LIVE.on && LIVE.profile){ const v = S.publicProfile; LIVE.act(async () => { const r = await LIVE.sb.from('profiles').update({is_public:v}).eq('id', LIVE.uid); if(r.error) throw r.error; LIVE.profile.is_public = v; }); } };
@@ -1290,7 +1297,7 @@ function drawPostes(){
 }
 function addPoste(name, lat, lng){
   const p = {id:'p' + Date.now().toString(36), name:(name || 'Poste ' + (S.postes.length + 1)).slice(0,30), lat, lng};
-  S.postes.push(p); LS.set('postes', S.postes); drawPostes();
+  S.postes.push(p); LS.set('postes', S.postes); drawPostes(); pushSync();
   toast('&#9733; Poste « ' + esc(p.name) + ' » enregistré', 2400);
 }
 function openPostes(){
@@ -1307,7 +1314,7 @@ function openPostes(){
   $('sheet').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const p = S.postes.find(x => x.id === b.dataset.go); closeSheet(); map.flyTo([p.lat, p.lng], 13, {duration:.8}); });
   $('sheet').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
     if(!b.classList.contains('arm')){ b.classList.add('arm'); b.textContent = 'Sûr ?'; b.style.background = '#e2583e'; b.style.color = '#fff'; return; }
-    S.postes = S.postes.filter(x => x.id !== b.dataset.del); LS.set('postes', S.postes); drawPostes(); openPostes();
+    S.postes = S.postes.filter(x => x.id !== b.dataset.del); LS.set('postes', S.postes); drawPostes(); pushSync(); openPostes();
   });
 }
 
@@ -1481,7 +1488,18 @@ function openAlerts(){
     '<button class="tg'+(S.notifFollow?' on':'')+'" id="nfTg"><span>Quand un chasseur suivi signale<small>Une notification à chaque vol de tes abonnements, où qu\'il soit</small></span><span class="sw"></span></button>' +
     '<button class="secondary" id="alTest">&#128266; Tester le son et la vibration</button>' +
     '<button class="secondary" id="alPostes">&#9733; Alerte aussi autour de mes postes (' + S.postes.length + ')</button>' +
-    '<div class="hint">Pour l\'instant, l\'alerte fonctionne quand PalombeLive est ouvert à l\'écran.</div>');
+    '<button class="tg'+(S.push?' on':'')+'" id="puTg"><span>Même appli fermée<small id="puSt">'+(S.push ? 'Notifications activées sur ce téléphone' : 'Reçois une notification sur ton téléphone, même écran éteint')+'</small></span><span class="sw"></span></button>' +
+    '<div class="hint">' + (IS_IOS && !STANDALONE ? 'Sur iPhone, les notifications marchent une fois PalombeLive ajoutée à l\'écran d\'accueil.' : 'Les notifications te préviennent autour de ta dernière position connue et de tes postes.') + '</div>');
+  $('puTg').onclick = async () => {
+    const b = $('puTg'); if(b.dataset.busy) return; b.dataset.busy = 1; $('puSt').textContent = 'Un instant…';
+    try{
+      if(S.push){ await pushOff(); toast('Notifications désactivées.', 2200); }
+      else { await pushOn(); toast('&#128276; Notifications activées : tu seras prévenu même appli fermée.', 3500); }
+    }catch(e){ toast(esc(errMsg(e)), 4500); if(e && e.pseudoTaken) setTimeout(showOnboarding, 600); }
+    delete b.dataset.busy;
+    b.classList.toggle('on', !!S.push);
+    $('puSt').textContent = S.push ? 'Notifications activées sur ce téléphone' : 'Reçois une notification sur ton téléphone, même écran éteint';
+  };
   $('alPostes').onclick = openPostes;
   const sync = () => {
     $('alTg').classList.toggle('on', !!S.alert.on); $('wkTg').classList.toggle('on', !!S.wake);
@@ -1497,10 +1515,10 @@ function openAlerts(){
     locate().then(() => { startWatch(); on('&#128276; Alerte activée dans un rayon de ' + S.alert.radius + ' km'); })
             .catch(() => { if(S.postes.length) on('&#128276; Alerte activée autour de tes postes (position indisponible)'); else { sync(); toast('Active ta position ou enregistre un poste pour recevoir les alertes.', 3500); } });
   };
-  $('alR').onclick = e => { const b = e.target.closest('[data-r]'); if(!b) return; S.alert.radius = +b.dataset.r; LS.set('alert', S.alert); sync(); };
+  $('alR').onclick = e => { const b = e.target.closest('[data-r]'); if(!b) return; S.alert.radius = +b.dataset.r; LS.set('alert', S.alert); sync(); pushSync(); };
   $('wkTg').onclick = () => { setWake(!S.wake).then(sync); };
   $('alTest').onclick = () => { vibrate([250,120,250]); beep(); };
-  $('nfTg').onclick = () => { S.notifFollow = !S.notifFollow; LS.set('notifFollow', S.notifFollow); $('nfTg').classList.toggle('on', S.notifFollow); };
+  $('nfTg').onclick = () => { S.notifFollow = !S.notifFollow; LS.set('notifFollow', S.notifFollow); $('nfTg').classList.toggle('on', S.notifFollow); pushSync(); };
   sync();
 }
 $('alertBtn').onclick = openAlerts;
@@ -1664,7 +1682,7 @@ function googleSignIn(after){
 function signOut(){
   if(LIVE.on){
     closeSheet();
-    LIVE.sb.auth.signOut().then(() => LIVE.session()).then(() => {
+    pushOff(true).then(() => LIVE.sb.auth.signOut()).then(() => LIVE.session()).then(() => {
       S.pseudo = ''; LS.set('pseudo', ''); S.history = []; LS.set('history', []);
       S.following = new Set(); LS.set('following', []);
       renderAll(); toast('Déconnecté.', 2200); showOnboarding();
@@ -1919,7 +1937,8 @@ Object.assign(LIVE, {
   async ensureAccount(){
     if(LIVE.profile){ if(LIVE.profile.banned) throw new Error('Ton compte est suspendu.'); return; }
     if(!LIVE.uid){
-      const r = await LIVE.sb.auth.signInAnonymously();
+      const captchaToken = await getCaptcha();
+      const r = await LIVE.sb.auth.signInAnonymously(captchaToken ? {options:{captchaToken}} : undefined);
       if(r.error) throw r.error;
       LIVE.uid = r.data.user.id; LIVE.anon = true;
     }
@@ -2045,6 +2064,93 @@ Object.assign(LIVE, {
   flushDeletes(){ Object.keys(LIVE.delT).forEach(id => { clearTimeout(LIVE.delT[id]); delete LIVE.delT[id]; LIVE.sb.from('reports').delete().eq('id', id).then(() => {}, () => {}); }); }
 });
 
+/* Anti-robots (Cloudflare Turnstile, invisible) avant de créer un compte invité */
+function getCaptcha(){
+  if(!CONFIG.turnstileKey) return Promise.resolve(null);
+  const load = window.turnstile ? Promise.resolve() : loadScript('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', 8000);
+  return load.then(() => new Promise((res, rej) => {
+    let box = $('tsBox');
+    if(!box){ box = document.createElement('div'); box.id = 'tsBox'; box.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:4000'; document.body.appendChild(box); }
+    box.innerHTML = '';
+    const t = setTimeout(() => rej(new Error('Vérification anti-robots trop longue. Réessaie.')), 30000);
+    window.turnstile.render(box, {sitekey:CONFIG.turnstileKey, appearance:'interaction-only', language:'fr',
+      callback: tok => { clearTimeout(t); setTimeout(() => { box.innerHTML = ''; }, 300); res(tok); },
+      'error-callback': () => { clearTimeout(t); box.innerHTML = ''; rej(new Error('Vérification anti-robots impossible. Réessaie.')); }});
+  }));
+}
+
+/* Supprimer mon compte */
+function askDeleteAccount(){
+  openSheet('delacct', '<h2>Supprimer mon compte</h2><div class="sub">Ton pseudo, tes vols, tes confirmations, tes abonnements et tes notifications seront effacés <b>définitivement</b>. Impossible de revenir en arrière.</div>' +
+    '<button class="primary" id="delGo" style="background:#e0573a;color:#fff">Supprimer définitivement</button><button class="secondary" id="delNo">Annuler</button>');
+  $('delNo').onclick = openProfile;
+  $('delGo').onclick = async () => {
+    $('delGo').disabled = true;
+    try{
+      await pushOff(true);
+      const r = await LIVE.sb.rpc('delete_my_account'); if(r.error) throw r.error;
+      await LIVE.sb.auth.signOut();
+      ['pseudo','history','following','user','confirmed','flagged','admin','queue','stats'].forEach(k => localStorage.removeItem('pl_' + k));
+      location.reload();
+    }catch(e){ $('delGo').disabled = false; toast(esc(errMsg(e)), 4000); }
+  };
+}
+
+/* =========================================================
+   NOTIFICATIONS (même appli fermée)
+   ========================================================= */
+const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+const STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const pushCapable = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function b64u(s){ const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+function pushPoints(){
+  const pts = [];
+  if(S.me) pts.push({lat:S.me.lat, lng:S.me.lng, name:''});
+  S.postes.forEach(p => pts.push({lat:p.lat, lng:p.lng, name:p.name || ''}));
+  return pts.slice(0, 10);
+}
+async function pushSave(sub){
+  const k = sub.toJSON().keys || {};
+  const r = await LIVE.sb.rpc('push_save', {p_endpoint:sub.endpoint, p_p256dh:k.p256dh, p_auth:k.auth, p_points:pushPoints(), p_radius:S.alert.radius, p_follow:!!S.notifFollow});
+  if(r.error) throw r.error;
+}
+async function pushOn(){
+  if(!LIVE.on) throw new Error('Les notifications fonctionnent sur la version en ligne.');
+  if(!pushCapable()) throw new Error(IS_IOS ? 'Sur iPhone : ajoute d\'abord PalombeLive à l\'écran d\'accueil, puis ouvre-la depuis son icône.' : 'Ce navigateur ne gère pas les notifications.');
+  if(IS_IOS && !STANDALONE) throw new Error('Sur iPhone : ajoute d\'abord PalombeLive à l\'écran d\'accueil, puis ouvre-la depuis son icône.');
+  if(!S.me){
+    try{ await locate(); }catch(e){ if(!S.postes.length && !S.notifFollow) throw new Error('Active ta position ou enregistre un poste pour savoir où te prévenir.'); }
+  }
+  const perm = await Notification.requestPermission();
+  if(perm !== 'granted') throw new Error('Notifications refusées. Autorise-les dans les réglages du navigateur pour ce site.');
+  await LIVE.ensureAccount();
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(CONFIG.vapidPublic)});
+  await pushSave(sub);
+  S.push = true; LS.set('push', true);
+}
+async function pushOff(quiet){
+  S.push = false; LS.set('push', false);
+  try{
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && await reg.pushManager.getSubscription();
+    if(sub){ if(LIVE.on && LIVE.uid) await LIVE.sb.rpc('push_delete', {p_endpoint:sub.endpoint}); await sub.unsubscribe(); }
+  }catch(e){ if(!quiet) throw e; }
+}
+// met à jour la zone d'alerte côté serveur (position, postes, rayon), sans bruit
+let pushT = null;
+function pushSync(){
+  if(!S.push || !LIVE.on || !LIVE.profile) return;
+  clearTimeout(pushT);
+  pushT = setTimeout(async () => {
+    try{
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if(sub) await pushSave(sub); else { S.push = false; LS.set('push', false); }
+    }catch(e){}
+  }, 1500);
+}
+
 /* Les actions de l'appli passent par le serveur quand il est branché */
 function goLive(){
   const sb = LIVE.sb;
@@ -2143,6 +2249,8 @@ async function boot(){
         setTimeout(() => LIVE.sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:location.origin + location.pathname, queryParams:{prompt:'select_account'}}}), 1200);
       } else toast('Connexion Google annulée.', 2600);
     }
+    if(/vol=/.test(location.hash)) openFromHash();
+    if(S.push){ if(S.me) pushSync(); else locate().then(pushSync, pushSync); }
     if(LIVE.email && !LIVE.profile) showOnboarding();
     else if(!LIVE.profile && !S.pseudo) showOnboarding();
   } else {
@@ -2162,6 +2270,7 @@ if(S.wake) setWake(true);
 if(S.heat) drawHeat();
 fetchWind(true);
 openFromHash();
+window.addEventListener('hashchange', openFromHash);
 drawPostes(); updQueue(); showAnnouncement();
 // Accès caché à l'administration : 5 appuis rapides sur le logo (pour l'aperçu).
 // Une fois en ligne, on y accède aussi en tapant /administrateur dans la barre d'adresse.
