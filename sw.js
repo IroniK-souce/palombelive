@@ -15,7 +15,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
   e.waitUntil(self.registration.showNotification(d.title || 'PalombeLive', {
-    body: d.body || undefined, icon: 'icon-192.png', badge: 'icon-192.png', lang: 'fr',
+    body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', lang: 'fr',
     tag: d.tag || 'vol', renotify: true, vibrate: [250, 120, 250],
     data: { url: d.url || './' }
   }));
