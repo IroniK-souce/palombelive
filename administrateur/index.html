@@ -291,7 +291,7 @@ $('out').onclick = async () => { LS.set('adminPanel', false); if(ON) await sb.au
   $('lgWait').hidden = true;
   if(!ON){ $('lgDemo').hidden = false; if(LS.get('adminPanel', false)) enter(); return; }
   $('lgLive').hidden = false;
-  $('gIn').onclick = () => sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:location.origin + location.pathname}});
+  $('gIn').onclick = () => sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:location.origin + location.pathname, queryParams:{prompt:'select_account'}}});
   $('lgOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
   const w = await srvWho();
   if(w.state === 'denied'){

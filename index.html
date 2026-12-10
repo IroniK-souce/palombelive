@@ -1939,7 +1939,7 @@ Object.assign(LIVE, {
   },
 
   async google(){
-    const opts = {provider:'google', options:{redirectTo:location.origin + location.pathname}};
+    const opts = {provider:'google', options:{redirectTo:location.origin + location.pathname, queryParams:{prompt:'select_account'}}};
     try{
       // compte invité existant : on lui rattache Google (ses vols sont conservés)
       const r = LIVE.uid && LIVE.anon ? await LIVE.sb.auth.linkIdentity(opts) : await LIVE.sb.auth.signInWithOAuth(opts);
@@ -2114,7 +2114,7 @@ async function boot(){
       history.replaceState(null, '', location.pathname);
       if(/identity_already_exists|already linked/i.test(oauthErr + (q.get('error_description') || ''))){
         toast('Ce compte Google est déjà utilisé : connexion…', 2500);
-        setTimeout(() => LIVE.sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:location.origin + location.pathname}}), 1200);
+        setTimeout(() => LIVE.sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:location.origin + location.pathname, queryParams:{prompt:'select_account'}}}), 1200);
       } else toast('Connexion Google annulée.', 2600);
     }
     if(LIVE.email && !LIVE.profile) showOnboarding();
