@@ -1378,7 +1378,7 @@ function openAdmin(){
     : (S.banned.size ? [...S.banned].map(n => '<div class="arow"><div class="tx"><b>' + esc(n) + '</b><small>Banni : ses vols sont masqués pour tous</small></div><div class="acts"><button class="mini" data-unban="' + esc(n) + '">Débannir</button></div></div>').join('') : '<div class="empty">Aucun pseudo banni.</div>');
   openSheet('admin', '<h2>&#128737;&#65039; Modération</h2><div class="sub">Les vols signalés ' + CONFIG.flagLimit + ' fois sont masqués automatiquement. Tu peux les rétablir ou bannir l\'auteur.</div>' +
     '<div class="tabs"><button class="tab' + (admTab === 'flag' ? ' sel' : '') + '" data-t="flag">À vérifier (' + list.length + ')</button><button class="tab' + (admTab === 'ban' ? ' sel' : '') + '" data-t="ban">Bannis (' + S.banned.size + ')</button></div>' + body +
-    '<a class="secondary" href="administrateur/index.html" style="display:block;text-align:center;text-decoration:none">&#128202; Ouvrir l\'interface administrateur</a>' +
+    '<a class="secondary" href="administrateur/" style="display:block;text-align:center;text-decoration:none">&#128202; Ouvrir l\'interface administrateur</a>' +
     '<button class="ghost" id="admOut">Quitter le mode modérateur</button>');
   const sh = $('sheet');
   sh.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { admTab = b.dataset.t; openAdmin(); });
@@ -2139,8 +2139,10 @@ openFromHash();
 drawPostes(); updQueue(); showAnnouncement();
 // Accès caché à l'administration : 5 appuis rapides sur le logo (pour l'aperçu).
 // Une fois en ligne, on y accède aussi en tapant /administrateur dans la barre d'adresse.
-(() => { let n = 0, t0 = 0; document.querySelector('.brand').addEventListener('click', () => { const now = Date.now(); n = now - t0 < 700 ? n + 1 : 1; t0 = now; if(n >= 5){ n = 0; location.href = 'administrateur/index.html'; } }); })();
+(() => { let n = 0, t0 = 0; document.querySelector('.brand').addEventListener('click', () => { const now = Date.now(); n = now - t0 < 700 ? n + 1 : 1; t0 = now; if(n >= 5){ n = 0; location.href = 'administrateur/'; } }); })();
 if(S.dawn) document.body.classList.add('dawn');
+// adresse propre : …/palombelive/ plutôt que …/palombelive/index.html
+if(/\/index\.html$/.test(location.pathname)) history.replaceState(null, '', location.pathname.replace(/index\.html$/, '') + location.search + location.hash);
 boot();
 </script>
 </body>
