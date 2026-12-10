@@ -2005,6 +2005,8 @@ Object.assign(LIVE, {
   },
 
   realtime(){
+    // annonces : affichées dès qu'elles sont publiées ou retirées
+    LIVE.sb.channel('annonces').on('postgres_changes', {event:'*', schema:'public', table:'announcements'}, () => { LIVE.loadExtras(); }).subscribe();
     LIVE.sb.channel('vols').on('postgres_changes', {event:'*', schema:'public', table:'reports'}, p => {
       if(p.eventType === 'DELETE'){ const id = p.old && p.old.id; if(id && Store.get(id)) Store.drop(id); return; }
       const row = p.new; if(!row || !row.id || LIVE.delT[row.id]) return;

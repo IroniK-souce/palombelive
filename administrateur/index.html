@@ -458,6 +458,7 @@ function viewAnn(){
         '<div class="row2"><div class="field"><label>Type</label><select class="in" id="aY"><option value="info">Information</option><option value="imp">Important</option></select></div>' +
         '<div class="field"><label>Afficher jusqu\'au</label><input class="in" id="aU" type="date"></div></div>' +
         '<div class="field"><label>Aperçu dans l\'appli</label><div id="aP">' + annPreview({text:'Ton message apparaîtra ici.', type:'info'}) + '</div></div>' +
+        (ON ? '<label style="display:flex;align-items:center;gap:10px;margin:4px 0 12px;cursor:pointer"><input type="checkbox" id="aPush" style="width:20px;height:20px;accent-color:#f0a83a"><span><b>Envoyer aussi en notification</b><br><small style="color:var(--muted)">À tous les chasseurs qui ont activé les notifications, même appli fermée. À garder pour l\'important.</small></span></label>' : '') +
         '<button class="btn pri" id="aGo" style="width:100%">&#128227; Publier l\'annonce</button></div>' +
       '<div class="card"><h3>Annonce en cours</h3>' + (live ? annPreview(cur) + '<p class="hint">Publiée le ' + new Date(cur.at).toLocaleString('fr-FR', {dateStyle:'short', timeStyle:'short'}) + (cur.until ? ' · jusqu\'au ' + new Date(cur.until).toLocaleDateString('fr-FR') : ' · sans date de fin') + '. Chaque chasseur peut la fermer de son côté.</p><button class="btn red" id="aDel">Retirer l\'annonce</button>' : '<div class="empty">Aucune annonce en ligne.</div>') +
         '<h3 style="margin-top:22px">Idées</h3><p class="hint">Fermeture de la chasse, rappel de sécurité, nouvelle fonction, appel aux signalements un matin de gros passage, remerciement en fin de saison…</p></div>' +
@@ -470,7 +471,12 @@ function viewAnn(){
     if(ON){
       (async () => {
         await call(sb.from('announcements').update({active:false}).eq('active', true));
-        await call(sb.from('announcements').insert({text, type:$('aY').value, until:u ? new Date(u).toISOString() : null}), '&#128227; Annonce publiée pour tous les chasseurs.');
+        const wantPush = $('aPush') && $('aPush').checked;
+        await call(sb.from('announcements').insert({text, type:$('aY').value, until:u ? new Date(u).toISOString() : null}), wantPush ? null : '&#128227; Annonce publiée pour tous les chasseurs.');
+        if(wantPush){
+          const n = await call(sb.rpc('announce_push', {p_text:text}));
+          toast('&#128227; Annonce publiée et envoyée en notification à ' + n + ' chasseur' + (n > 1 ? 's' : '') + '.');
+        }
         await refresh();
       })().catch(() => {});
       return;
