@@ -224,7 +224,7 @@ body.replay .bottombar{display:none}
 /* v4 */
 .dawnveil{position:fixed;inset:0;background:#ff1a00;mix-blend-mode:multiply;opacity:0;pointer-events:none;z-index:4000;transition:opacity .3s}
 body.dawn .dawnveil{opacity:.62}
-.queue{position:fixed;left:10px;top:calc(112px + var(--sat) + var(--annh, 0px));z-index:500;border-radius:12px;padding:7px 11px;font-size:12px;font-weight:700;color:var(--amber);display:none}
+.queue{max-width:calc(100vw - 74px);line-height:1.35;position:fixed;left:10px;top:calc(112px + var(--sat) + var(--annh, 0px));z-index:500;border-radius:12px;padding:7px 11px;font-size:12px;font-weight:700;color:var(--amber);display:none}
 .queue.on{display:block}
 .menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px;text-align:left;color:var(--ink);min-height:92px;display:flex;flex-direction:column;gap:4px}
@@ -347,7 +347,7 @@ body.dawn .dawnveil{opacity:.62}
 <div class="replaybar glass" id="replaybar"><button id="rpPlay" aria-label="Lecture">&#9654;</button><div class="rpmid"><div class="rptime"><b id="rpTime">--:--</b><small id="rpCount"></small></div><input type="range" id="rpRange"></div><button id="rpClose" aria-label="Fermer le replay">&times;</button></div>
 
 <div class="ann" id="ann"></div>
-<div class="fbnote glass" id="fbnote"><b>Aperçu :</b> fond de carte simplifié. Les cartes IGN (plan et photo aérienne) s'afficheront une fois le site en ligne.</div>
+<div class="fbnote glass" id="fbnote">Fond de carte simplifié : les cartes IGN ne répondent pas pour le moment.</div>
 
 <div class="pickbar glass" id="pickbar"><span id="pickTxt">&#128073; Touche la carte à l'endroit du vol</span><button id="pickCancel">Annuler</button></div>
 
@@ -397,6 +397,9 @@ const CONFIG = { demo: true, blurMeters: 3000, cooldownSec: 60, trackKm: 8, grou
   vapidPublic: 'BFEQgAYA3UiCysYziHrB1teTTVdD_JuX-sjyB6GyvsykDwmj0g7P8xzMFG9O9sbEk_hkPNF_bIQwHMGLAiJYWPw',
   // Anti-robots Cloudflare Turnstile : « site key » publique (vide = désactivé)
   turnstileKey: '' };
+// Le mode démo (faux vols) ne s'active QUE si on ajoute ?demo à l'adresse, jamais à cause d'une panne ou d'un réseau faible.
+const WANT_DEMO = !CONFIG.supabaseUrl || /[?&]demo\b/.test(location.search);
+CONFIG.demo = WANT_DEMO;
 
 /* ---------- constantes ---------- */
 const SIZES = {
@@ -957,7 +960,7 @@ map.on('click', e => {
 function submit(it){
   addHistory(it);
   S.stats.sent++; if(new Date(it.t).getHours() < 8) S.stats.early++; LS.set('stats', S.stats);
-  if(navigator.onLine === false){
+  if(navigator.onLine === false || (!WANT_DEMO && !LIVE.on)){   // pas de réseau, ou serveur pas encore joint
     S.queue.push(it); LS.set('queue', S.queue); updQueue();
     toast('&#128246; Pas de réseau : ton vol partira dès que ça capte.', 3800);
     return false;
@@ -965,16 +968,26 @@ function submit(it){
   Store.add(it); vibrate(30); return true;
 }
 function updQueue(){
-  const n = S.queue.length, el = $('queuePill');
-  el.innerHTML = n ? '&#9203; ' + n + ' vol' + (n > 1 ? 's' : '') + ' en attente de réseau' : '';
-  el.classList.toggle('on', n > 0);
+  const n = S.queue.length, el = $('queuePill'), t = [];
+  if(LIVE.down) t.push('&#128246; Serveur injoignable : carte pas à jour, nouvel essai…');
+  if(n) t.push('&#9203; ' + n + ' vol' + (n > 1 ? 's' : '') + ' en attente de réseau');
+  el.innerHTML = t.join('<br>');
+  el.classList.toggle('on', t.length > 0);
 }
-window.addEventListener('online', () => {
-  if(!S.queue.length) return;
-  const q = S.queue.splice(0); LS.set('queue', S.queue); updQueue();
-  q.forEach(it => Store.add(it));
-  toast('&#9989; ' + q.length + ' vol' + (q.length > 1 ? 's envoyés' : ' envoyé') + ' : le réseau est revenu.', 3000);
-});
+// envoie les vols en attente ; au-delà de 2 h ils sont abandonnés (le serveur les daterait de maintenant)
+function flushQueue(){
+  if(!S.queue.length || navigator.onLine === false || (!WANT_DEMO && !LIVE.on)) return;
+  const all = S.queue.splice(0), q = all.filter(it => Date.now() - it.t < 115*60000), old = all.length - q.length;
+  LS.set('queue', S.queue); updQueue();
+  if(old) toast(old + ' vol' + (old > 1 ? 's' : '') + ' de plus de 2 h : non envoyé' + (old > 1 ? 's' : '') + ', trop ancien' + (old > 1 ? 's' : '') + ' pour la carte en direct.', 4500);
+  if(!q.length) return;
+  Promise.all(q.map(it => Store.add(it))).then(res => {
+    const ok = res.filter(Boolean).length;
+    if(ok) toast('&#9989; ' + ok + ' vol' + (ok > 1 ? 's' : '') + ' en attente envoyé' + (ok > 1 ? 's' : '') + '.', 3000);
+  });
+}
+window.addEventListener('online', flushQueue);
+setInterval(flushQueue, 60000);
 function sendReport(){
   if(!draft || draft.lat == null || !draft.size || !draft.dir) return;
   const it = {id:newId(), lat:draft.lat, lng:draft.lng, size:draft.size, dir:draft.dir, height:draft.height, t:Date.now(), by:S.pseudo || 'Chasseur', uid:myUid(), conf:0, com:draft.com, mine:true};
@@ -1267,11 +1280,11 @@ function openConditions(){
   const ref = S.me || map.getCenter(), code = depAt(ref.lat, ref.lng) || '40';
   const w0 = shootWindow(code, 0), now = Date.now();
   let st;
-  if(now < w0.open) st = '<div class="legal no"><b>Tir pas encore autorisé</b>Ouverture à ' + hhmm(w0.open) + ', dans ' + dur(w0.open - now) + '.</div>';
-  else if(now > w0.close){ const w1 = shootWindow(code, 1); st = '<div class="legal no"><b>Tir terminé pour aujourd\'hui</b>Demain dès ' + hhmm(w1.open) + '.</div>'; }
-  else st = '<div class="legal"><b>Tir autorisé jusqu\'à ' + hhmm(w0.close) + '</b>Encore ' + dur(w0.close - now) + ' aujourd\'hui.</div>';
+  if(now < w0.open) st = '<div class="legal no"><b>Avant l\'heure légale</b>Début à ' + hhmm(w0.open) + ', dans ' + dur(w0.open - now) + '.</div>';
+  else if(now > w0.close){ const w1 = shootWindow(code, 1); st = '<div class="legal no"><b>Heure légale dépassée</b>Demain dès ' + hhmm(w1.open) + '.</div>'; }
+  else st = '<div class="legal"><b>Heure légale jusqu\'à ' + hhmm(w0.close) + '</b>Seulement si la chasse est ouverte chez toi : vérifie les dates de ton département.</div>';
   const w = WIND.data;
-  const fc = WIND.fc && WIND.fc.length ? '<div class="fc">' + WIND.fc.map(h => '<div class="fch">' + h.h + ' h<div class="wa" style="transform:rotate(' + (h.dir + 180) + 'deg)">' + ARROW_SVG + '</div><b>' + h.spd + '</b>' + C8S[c8(h.dir)] + '</div>').join('') + '</div>' : '<div class="sub">Prévision en cours de chargement…</div>';
+  const fc = WIND.fc && WIND.fc.length ? '<div class="fc">' + WIND.fc.map(h => '<div class="fch">' + h.h + ' h<div class="wa" style="transform:rotate(' + (h.dir + 180) + 'deg)">' + ARROW_SVG + '</div><b>' + h.spd + '</b>' + C8S[c8(h.dir)] + '</div>').join('') + '</div>' : '<div class="sub">Prévision indisponible pour le moment.</div>';
   openSheet('cond', '<h2>Conditions du jour</h2><div class="sub">' + esc(DEPNAME[code] || '') + ' (' + code + ') · heures du chef-lieu, ' + esc(w0.pref) + '</div>' +
     st +
     '<div class="facts"><div class="fact"><small>Lever du soleil</small><b>' + hhmm(w0.rise) + '</b></div><div class="fact"><small>Coucher du soleil</small><b>' + hhmm(w0.set) + '</b></div>' +
@@ -1356,7 +1369,12 @@ $('searchBtn').onclick = openSearch;
 function openSeason(){
   const D = 30, today = dayStart(), counts = new Array(D).fill(0), demo = new Array(D).fill(false);
   const t0 = today - (D - 1)*864e5;
-  Store.list().forEach(i => { const k = Math.floor((i.t - t0) / 864e5); if(k >= 0 && k < D && !i.hidden) counts[k]++; });
+  const live = LIVE.on, ready = !live || LIVE.season;
+  (live ? (LIVE.season || []) : Store.list().filter(i => !i.hidden).map(i => i.t)).forEach(t => { const k = Math.floor((t - t0) / 864e5); if(k >= 0 && k < D) counts[k]++; });
+  if(live && !(LIVE.season && Date.now() - LIVE.seasonT < 60000)) LIVE.loadSeason(t0).then(ok => {
+    if(openSheetKind !== 'season') return;
+    if(ok) openSeason(); else if(!LIVE.season){ const el = $('sheet').querySelector('.sub'); if(el) el.textContent = 'Bilan indisponible pour le moment. Réessaie plus tard.'; }
+  });
   if(CONFIG.demo){ for(let k = 0; k < D - 1; k++){ const x = k / (D - 1); counts[k] += Math.round(14 + 38*Math.exp(-Math.pow((x - .55)/.18, 2)) + 9*Math.abs(Math.sin(k*1.7))); demo[k] = true; } }
   const mx = Math.max(...counts, 1), total = counts.reduce((a,b) => a + b, 0), best = counts.indexOf(mx);
   const dayLbl = k => { const d = new Date(today - (D - 1 - k)*864e5); return d.getDate() + '/' + (d.getMonth() + 1); };
@@ -1368,7 +1386,7 @@ function openSeason(){
   const dc = {}; let dn = 0;
   Store.list().forEach(i => { if(i.t >= today && !i.hidden && i.dir !== 'POSE'){ dc[i.dir] = (dc[i.dir] || 0) + 1; dn++; } });
   const dirs = Object.entries(dc).sort((a,b) => b[1] - a[1]).slice(0,3);
-  openSheet('season', '<h2>Bilan de saison</h2><div class="sub">Les 30 derniers jours' + (CONFIG.demo ? '<span class="demo-tag">exemple</span>' : '') + '</div>' +
+  openSheet('season', '<h2>Bilan de saison</h2><div class="sub">' + (ready ? 'Les 30 derniers jours' : 'Chargement des 30 derniers jours…') + (CONFIG.demo ? '<span class="demo-tag">exemple</span>' : '') + '</div>' +
     '<svg class="chart" viewBox="0 0 ' + W + ' ' + Hh + '">' + bars + '</svg>' +
     '<div class="kpis"><div class="kpi"><b>' + total + '</b><small>vols sur 30 jours</small></div><div class="kpi"><b>' + mx + '</b><small>meilleur jour (' + (best === D - 1 ? 'auj.' : dayLbl(best)) + ')</small></div><div class="kpi"><b>' + Math.round(total / D) + '</b><small>par jour en moyenne</small></div></div>' +
     '<div class="label">Directions du jour</div>' + (dirs.length ? '<div class="bars">' + dirs.map(([k,v]) => '<div class="bar"><span>' + DIRS[k][0] + '</span><i style="width:' + Math.max(10, Math.round(v/dirs[0][1]*120)) + 'px"></i><b>' + Math.round(v/dn*100) + ' %</b></div>').join('') + '</div>' : '<div class="sub">Pas encore de vols aujourd\'hui.</div>') +
@@ -1538,6 +1556,7 @@ function fetchWind(force){
     WIND.fc = [7,8,9,10,11].map(h => { const i = j.hourly.time.indexOf(ds + 'T' + String(h).padStart(2,'0') + ':00'); return i < 0 ? null : {h, spd:Math.round(j.hourly.wind_speed_10m[i]), dir:j.hourly.wind_direction_10m[i]}; }).filter(Boolean);
     const cu = j.current; setWind({spd:Math.round(cu.wind_speed_10m), dir:cu.wind_direction_10m, gust:Math.round(cu.wind_gusts_10m), demo:false});
   }).catch(() => {
+    if(!WANT_DEMO){ WIND.data = null; WIND.fc = null; WIND.t = 0; $('windTxt').textContent = 'Vent indisponible'; return; }   // jamais de vent inventé
     const s = Math.abs(Math.sin(c.lat*12.9 + c.lng*78.2));
     WIND.fc = [7,8,9,10,11].map((h,i) => ({h, spd:6 + Math.round(s*10) + i*2, dir:200 + Math.round(s*50) + i*6}));
     setWind({spd:8 + Math.round(s*18), dir:190 + Math.round(s*70), gust:16 + Math.round(s*26), demo:true});
@@ -1659,6 +1678,7 @@ function inAppHelp(){
 function googleSignIn(after){
   if(IN_APP){ inAppHelp(); return; }
   if(LIVE.on){ LIVE.google(); return; }
+  if(!WANT_DEMO){ toast('Pas de connexion au serveur. Réessaie dans un instant.', 3000); return; }
   $('onb').classList.add('off');
   openSheet('google', '<h2>Connexion avec Google</h2><div class="sub"><span class="demo-tag" style="margin-left:0">démo</span> Une fois le serveur branché, ce bouton ouvrira la vraie page de connexion Google. Pour tester maintenant, indique un nom et une adresse fictifs.</div>' +
     '<input class="srch" id="gName" maxlength="40" placeholder="Ton prénom et nom">' +
@@ -1836,7 +1856,7 @@ function showOnboarding(){
   document.querySelector('label[for=pseudoIn]').textContent = needPseudoOnly ? 'Dernière étape : choisis ton pseudo' : LIVE.profile ? 'Ton pseudo' : 'Sans compte : choisis un pseudo';
   $('enterBtn').textContent = needPseudoOnly || LIVE.profile ? 'Valider' : 'Continuer sans compte';
   $('onbStat').innerHTML = n ? '&#128293; <span><b>' + n + ' vols</b> signalés aujourd\'hui par les chasseurs</span>' : '';
-  $('pseudoIn').value = S.pseudo || '';
+  $('pseudoIn').value = S.pseudo || $('pseudoIn').value || '';
   $('onb').classList.remove('off');
 }
 $('enterBtn').onclick = () => {
@@ -1884,7 +1904,7 @@ function fromRow(r){
 
 Object.assign(LIVE, {
   async init(){
-    if(!CONFIG.supabaseUrl || /[?&]demo\b/.test(location.search)) throw new Error('mode démo demandé');
+    if(WANT_DEMO) throw new Error('mode démo demandé');
     if(!window.supabase) await loadScript(SB_JS, 7000);
     const sb = LIVE.sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:'pkce'}});
     const st = await timeout(sb.from('settings').select('key,value'), 7000);
@@ -2003,6 +2023,20 @@ Object.assign(LIVE, {
     list.forEach(it => { const old = Store.get(it.id); if(old){ it.com = it.com || old.com; it.alerted = old.alerted; } });
     Store.sync(keep.concat(list));
     list.forEach(it => { if(!it.com) resolveCommune(it); });
+  },
+
+  // heures de tous les vols des 30 derniers jours, par pages de 1000 (limite du serveur)
+  async loadSeason(t0){
+    const out = [];
+    for(let k = 0; k < 30; k++){
+      const r = await LIVE.sb.from('reports').select('created_at').eq('hidden', false).gte('created_at', new Date(t0).toISOString())
+        .order('created_at', {ascending:true}).order('id', {ascending:true}).range(k*1000, k*1000 + 999);
+      if(r.error) return false;
+      r.data.forEach(x => out.push(Date.parse(x.created_at)));
+      if(r.data.length < 1000) break;
+    }
+    LIVE.season = out; LIVE.seasonT = Date.now();
+    return true;
   },
 
   realtime(){
@@ -2261,9 +2295,20 @@ async function boot(){
   const q = new URLSearchParams(location.search + '&' + location.hash.slice(1));
   const oauthErr = q.get('error_code') || q.get('error');
   try{ await LIVE.init(); }
-  catch(e){ LIVE.on = false; CONFIG.demo = true; console.info('PalombeLive : mode démo (' + ((e && e.message) || e) + ')'); }
+  catch(e){
+    LIVE.on = false;
+    if(!WANT_DEMO){   // serveur injoignable : on le dit, et on réessaie toutes les 15 s
+      const first = !LIVE.down;
+      LIVE.down = true; updQueue(); renderAll();
+      if(first && !S.pseudo) showOnboarding();
+      setTimeout(boot, 15000);
+      return;
+    }
+    console.info('PalombeLive : mode démo (' + ((e && e.message) || e) + ')');
+  }
   if(LIVE.on){
-    goLive();
+    LIVE.down = false; updQueue();
+    goLive(); flushQueue();
     if(oauthErr){
       history.replaceState(null, '', location.pathname);
       if(/identity_already_exists|already linked/i.test(oauthErr + (q.get('error_description') || ''))){
