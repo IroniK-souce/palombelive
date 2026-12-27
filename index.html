@@ -195,6 +195,14 @@ button{font-family:inherit;cursor:pointer;-webkit-appearance:none;appearance:non
 .rptime small{color:var(--muted);font-size:12px}
 input[type=range]{width:100%;accent-color:var(--amber);margin:0}
 body.replay .bottombar{display:none}
+.daybar{position:fixed;left:10px;right:10px;bottom:calc(126px + var(--sab));z-index:590;border-radius:18px;padding:8px;display:none;align-items:center;gap:6px;max-width:560px;margin:0 auto}
+body.past .daybar{display:flex}body.replay .daybar{display:none}
+.daybar button{min-width:42px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:800 17px/1 inherit;font-family:inherit;flex:none;padding:0}
+.daybar .daymid{flex:1;min-width:0;background:none;border:0;line-height:1.2}
+.daymid b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.daymid small{font-size:12px;color:var(--muted);font-weight:600}
+.daybar .dl{background:var(--amber);border-color:var(--amber);color:#2a1606;font-size:13px;padding:0 11px}
+.daygrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+input[type=date]{color-scheme:dark}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:14px}
 .stat .big{font-size:28px;font-weight:900;line-height:1}
 .stat .big small{font-size:13px;color:var(--muted);font-weight:600;margin-left:6px}
@@ -344,6 +352,8 @@ body.dawn .dawnveil{opacity:.62}
 
 <button class="wind glass" id="windBtn"><span class="wa" id="windArrow"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 14h-5v6h-4v-6H5z"/></svg></span><span id="windTxt">Vent…</span></button>
 
+<div class="daybar glass" id="daybar"><button id="dayPrev" aria-label="Jour précédent">&#8249;</button><button class="daymid" id="dayMid"><b id="dayTxt"></b><small id="dayCt"></small></button><button id="dayNext" aria-label="Jour suivant">&#8250;</button><button id="dayPlay" aria-label="Rejouer ce jour">&#9654;</button><button class="dl" id="dayLive">Direct</button></div>
+
 <div class="replaybar glass" id="replaybar"><button id="rpPlay" aria-label="Lecture">&#9654;</button><div class="rpmid"><div class="rptime"><b id="rpTime">--:--</b><small id="rpCount"></small></div><input type="range" id="rpRange"></div><button id="rpClose" aria-label="Fermer le replay">&times;</button></div>
 
 <div class="ann" id="ann"></div>
@@ -369,7 +379,7 @@ body.dawn .dawnveil{opacity:.62}
     <h1>Palombe<em>Live</em></h1>
     <p class="tag">Les vols de palombes en direct, signalés par les chasseurs, partout en France.</p>
     <div class="pt"><div class="i">&#128205;</div><div><b>Tu vois un vol ? Un geste.</b>Appuie sur VOL !, indique la taille et la direction. C'est envoyé.</div></div>
-    <div class="pt"><div class="i">&#128506;</div><div><b>La carte en direct</b>Les vols signalés par les autres apparaissent et s'effacent au fil des heures.</div></div>
+    <div class="pt"><div class="i">&#128506;</div><div><b>La carte en direct</b>Les vols signalés par les autres apparaissent aussitôt. Tu peux aussi revoir les jours passés.</div></div>
     <div class="pt"><div class="i">&#129323;</div><div><b>Ta palombière reste secrète</b>Les vols sont affichés à l'échelle de la commune, jamais au mètre près.</div></div>
     <div class="todaystat" id="onbStat"></div>
     <button class="gbtn" id="gBtn"><span class="gi">G</span>Continuer avec Google</button>
@@ -450,6 +460,8 @@ function dest(lat,lng,deg,d){ const R=6371, r=Math.PI/180, b=deg*r, a=d/R, la=la
 const fmtKm = d => (d < 1 ? 'moins de 1' : d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)) + ' km';
 const hhmm = t => new Date(t).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
 function dayStart(){ const d = new Date(); d.setHours(0,0,0,0); return d.getTime(); }
+const addDays = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); d.setHours(0,0,0,0); return d.getTime(); };   // sûr aux changements d'heure
+const dayLabel = (t, long) => (t === addDays(dayStart(), -1) ? 'Hier' + (long ? ', ' : '') : '') + (long || t !== addDays(dayStart(), -1) ? new Date(t).toLocaleDateString('fr-FR', {weekday:long ? 'long' : 'short', day:'numeric', month:long ? 'long' : 'short'}) : '');
 function vibrate(p){ try{ if(navigator.vibrate) navigator.vibrate(p); }catch(e){} }
 
 /* ---------- état ---------- */
@@ -466,6 +478,8 @@ const S = {
   wake: LS.get('wake', false),
   heat: LS.get('heat', false),
   replayT: null,
+  day: null,        // jour passé affiché (minuit), ou null = direct
+  past: [],         // vols de ce jour
   installEvt: null,
   postes: LS.get('postes', []),
   dawn: LS.get('dawn', false),
@@ -674,7 +688,7 @@ function demoIncoming(){
   Store.add(it);
   communeOf(it.lat,it.lng).then(c => {
     it.com = c; renderAll();
-    if(it.alerted || openSheetKind || picking || S.replayT) return;
+    if(it.alerted || openSheetKind || picking || S.replayT || S.day) return;
     toast('<span>&#128330; <b>' + esc(SIZES[it.size].n) + '</b> ' + (it.dir==='POSE' ? 'posé' : '→ ' + it.dir) + (c ? ' · ' + esc(c) : '') + '</span><span class="go">Voir</span>', 5000, () => { flyToItem(it); openDetail(it.id); });
   });
 }
@@ -684,17 +698,21 @@ function resolveCommune(it){ if(it.com) return; communeOf(it.lat,it.lng).then(c 
    AFFICHAGE DES VOLS
    ========================================================= */
 const layers = {};   // id du vol de tête -> {m, z, p}
-const nowT = () => S.replayT || Date.now();
+const nowT = () => S.replayT || (S.day ? addDays(S.day, 1) - 1 : Date.now());
+const src = () => S.day ? S.past : Store.list();          // vols du jour affiché
+const anyItem = id => S.past.find(i => i.id === id) || Store.get(id);
+const when = t => S.day ? 'à ' + hhmm(t) : ago(t);
 function cutoff(){
   if(S.replayT) return S.replayT - 60*60000;
+  if(S.day) return S.day;
   const p = PERIODS[S.period];
   return p.m ? Date.now() - p.m*60000 : dayStart();
 }
-const whoOK = it => S.whoF !== 'fol' || it.mine || S.following.has(it.uid);
+const whoOK = it => S.day || S.whoF !== 'fol' || it.mine || S.following.has(it.uid);
 const sizeOK = it => S.sizeF === 'all' || (S.sizeF === 's2' ? it.size !== 's1' : it.size === 's3');
 function visible(){
   const c = cutoff(), T = nowT();
-  return Store.list().filter(it => it.t >= c && it.t <= T && !it.hidden && !S.banned.has(it.by) && whoOK(it) && sizeOK(it)).sort((a,b) => b.t - a.t);
+  return src().filter(it => it.t >= c && it.t <= T && !it.hidden && !S.banned.has(it.by) && whoOK(it) && sizeOK(it)).sort((a,b) => b.t - a.t);
 }
 /* Regroupe les signalements du même vol : moins de 3 km, moins de 20 min, même direction */
 function groups(){
@@ -712,7 +730,7 @@ function groups(){
 function groupOf(id){
   const g = groups().find(g => g.members.some(m => m.id === id));
   if(g) return g;
-  const it = Store.get(id);
+  const it = anyItem(id);
   return it ? {lead:it, members:[it], size:it.size, seen:1 + it.conf} : null;
 }
 function iconFor(g, fresh){
@@ -728,7 +746,7 @@ function renderAll(){
   const span = S.replayT ? 60 : Math.max(60, (now - cutoff())/60000);
   for(const id in layers){ if(!ids.has(id)) dropLayer(id); }
   gs.forEach(g => {
-    const it = g.lead, age = (now - it.t)/60000, fresh = age < 10, op = Math.max(.3, 1 - age/span*.7), col = SIZES[g.size].c;
+    const it = g.lead, age = (now - it.t)/60000, still = S.day && !S.replayT, fresh = !still && age < 10, op = still ? .9 : Math.max(.3, 1 - age/span*.7), col = SIZES[g.size].c;
     const key = g.size + it.dir + fresh + g.seen + (g.members.some(m => S.following.has(m.uid)) ? 'f' : '');
     let x = layers[it.id];
     if(!x){
@@ -753,7 +771,8 @@ function renderAll(){
   if(S.heat) drawHeat();
   const n = gs.length;
   if(S.replayT){ $('liveTxt').textContent = 'Replay'; $('liveP').textContent = '· ' + hhmm(S.replayT); }
-  else { $('liveTxt').textContent = n + (n > 1 ? ' vols' : ' vol'); $('liveP').textContent = '· ' + PERIODS[S.period].l; }
+  else { $('liveTxt').textContent = n + (n > 1 ? ' vols' : ' vol'); $('liveP').textContent = '· ' + (S.day ? dayLabel(S.day) : PERIODS[S.period].l); }
+  if(S.day) $('dayCt').textContent = n + (n > 1 ? ' vols' : ' vol');
   $('listCt').textContent = n;
   if(openSheetKind === 'list') renderList();
 }
@@ -771,8 +790,8 @@ Store.subscribe((type, it) => {
 const heatL = L.layerGroup();
 function drawHeat(){
   heatL.clearLayers(); if(!map.hasLayer(heatL)) heatL.addTo(map);
-  const T = nowT(), c = dayStart();
-  Store.list().forEach(it => {
+  const T = nowT(), c = S.day || dayStart();
+  src().forEach(it => {
     if(it.t < c || it.t > T) return;
     const w = SIZE_RANK[it.size];
     L.circle([it.lat,it.lng], {radius:9000, stroke:false, fillColor:'#ff4d24', fillOpacity:.06*w, interactive:false}).addTo(heatL);
@@ -780,7 +799,7 @@ function drawHeat(){
   });
 }
 function setHeat(on){ S.heat = on; LS.set('heat', on); if(on) drawHeat(); else { heatL.clearLayers(); map.removeLayer(heatL); } }
-function flyToItem(it){ map.flyTo([it.lat,it.lng], Math.max(map.getZoom(), 11), {duration:.8}); }
+function flyToItem(it){ if(S.day && !S.past.includes(it)) exitDay(); map.flyTo([it.lat,it.lng], Math.max(map.getZoom(), 11), {duration:.8}); }
 
 /* =========================================================
    SHEETS
@@ -958,6 +977,7 @@ map.on('click', e => {
   communeOf(draft.lat, draft.lng).then(c => { if(draft){ draft.com = c; updateLoc(); } });
 });
 function submit(it){
+  if(S.day) exitDay();
   addHistory(it);
   S.stats.sent++; if(new Date(it.t).getHours() < 8) S.stats.early++; LS.set('stats', S.stats);
   if(navigator.onLine === false || (!WANT_DEMO && !LIVE.on)){   // pas de réseau, ou serveur pas encore joint
@@ -1005,25 +1025,26 @@ function sendReport(){
    FICHE D'UN VOL
    ========================================================= */
 function openDetail(id){
-  const it = Store.get(id); if(!it) return;
+  const it = anyItem(id); if(!it) return;
+  const old = S.past.includes(it);   // jour passé : consultation seulement, pseudo des autres masqué
   const g = groupOf(id) || {lead:it, members:[it], size:it.size, seen:1 + it.conf};
   const sz = g.members.length > 1 ? g.size : it.size, col = SIZES[sz].c, done = S.confirmed.has(it.id);
   const others = g.members.filter(m => m.id !== it.id);
-  const names = g.members.map(m => m.mine ? esc(m.by) + ' (toi)' : '<button class="ulink" data-user="' + esc(m.uid || '') + '">' + esc(m.by) + '</button>');
-  const who = g.members.length > 1 ? '<div class="who">Signalé par <b>' + names.slice(0,4).join(', ') + '</b>' + (names.length > 4 ? ' et ' + (names.length - 4) + ' autres' : '') + '</div>' : '';
+  const names = old ? [] : g.members.map(m => m.mine ? esc(m.by) + ' (toi)' : '<button class="ulink" data-user="' + esc(m.uid || '') + '">' + esc(m.by) + '</button>');
+  const who = !old && g.members.length > 1 ? '<div class="who">Signalé par <b>' + names.slice(0,4).join(', ') + '</b>' + (names.length > 4 ? ' et ' + (names.length - 4) + ' autres' : '') + '</div>' : '';
   const confTxt = g.seen > 1 ? '<div class="conf">&#128064; <span>Vu par <b>' + g.seen + ' chasseurs</b>' + (others.length ? ' · ' + (others.length + 1) + ' signalements regroupés' : '') + '</span></div>' : '';
   openSheet('detail',
-    '<div class="dhead"><div class="badge" style="background:'+col+'">'+arrowSvg(it.dir)+'</div><div><h2>'+esc(title(it, sz))+'</h2><div class="sub">'+esc(place(it))+' · '+ago(it.t)+'</div></div></div>' +
+    '<div class="dhead"><div class="badge" style="background:'+col+'">'+arrowSvg(it.dir)+'</div><div><h2>'+esc(title(it, sz))+'</h2><div class="sub">'+esc(place(it))+' · '+(old ? esc(dayLabel(S.day, true)) + ' ' : '')+when(it.t)+'</div></div></div>' +
     '<div class="facts">' +
       '<div class="fact"><small>Taille</small><b>'+SIZES[sz].n+'</b><div class="sub">'+SIZES[sz].s+' oiseaux</div></div>' +
       '<div class="fact"><small>Direction</small><b>'+DIRS[it.dir][0]+'</b></div>' +
       '<div class="fact"><small>Hauteur</small><b>'+(it.height ? HEIGHTS[it.height] : 'Non précisée')+'</b></div>' +
-      '<div class="fact"><small>Signalé par</small><b>'+(it.mine ? esc(it.by)+' (toi)' : '<button class="ulink" data-user="'+esc(it.uid||'')+'">'+esc(it.by)+'</button>' + (S.following.has(it.uid) ? ' <span class="star">&#9733;</span>' : ''))+'</b></div>' +
+      '<div class="fact"><small>Signalé par</small><b>'+(it.mine ? esc(it.by)+' (toi)' : old ? 'Un chasseur' : '<button class="ulink" data-user="'+esc(it.uid||'')+'">'+esc(it.by)+'</button>' + (S.following.has(it.uid) ? ' <span class="star">&#9733;</span>' : ''))+'</b></div>' +
     '</div>' + confTxt + who +
-    (it.mine ? '' : '<button class="primary" id="confBtn" '+(done?'disabled':'')+'>'+(done ? '&#10003; Tu l\'as confirmé' : '&#128064; Je le vois aussi')+'</button>') +
-    '<div class="btn2"><button class="secondary" id="goBtn"'+(it.mine?' style="margin-top:20px"':'')+'>Voir sur la carte</button><button class="secondary" id="shareBtn"'+(it.mine?' style="margin-top:20px"':'')+'>&#128228; Partager</button></div>' +
-    (it.mine ? '<button class="danger" id="delBtn">Supprimer ce vol</button>' : '<button class="ghost" id="abuseBtn">' + (S.flagged.has(it.id) ? 'Tu as signalé ce vol comme faux' : 'Signaler un faux signalement') + '</button>') +
-    (S.admin && !it.mine ? '<div class="label">&#128737;&#65039; Modération' + (it.flags ? ' · <span class="flag">&#9873; ' + it.flags + ' signalement' + (it.flags > 1 ? 's' : '') + '</span>' : '') + '</div><div class="admbar"><button class="mini red" id="admHide">Masquer ce vol</button><button class="mini red" id="admBan">Bannir ' + esc(it.by) + '</button></div>' : '')
+    (it.mine || old ? '' : '<button class="primary" id="confBtn" '+(done?'disabled':'')+'>'+(done ? '&#10003; Tu l\'as confirmé' : '&#128064; Je le vois aussi')+'</button>') +
+    (old ? '<button class="secondary" id="goBtn">Voir sur la carte</button>' : '<div class="btn2"><button class="secondary" id="goBtn"'+(it.mine?' style="margin-top:20px"':'')+'>Voir sur la carte</button><button class="secondary" id="shareBtn"'+(it.mine?' style="margin-top:20px"':'')+'>&#128228; Partager</button></div>') +
+    (old ? '' : it.mine ? '<button class="danger" id="delBtn">Supprimer ce vol</button>' : '<button class="ghost" id="abuseBtn">' + (S.flagged.has(it.id) ? 'Tu as signalé ce vol comme faux' : 'Signaler un faux signalement') + '</button>') +
+    (S.admin && !it.mine && !old ? '<div class="label">&#128737;&#65039; Modération' + (it.flags ? ' · <span class="flag">&#9873; ' + it.flags + ' signalement' + (it.flags > 1 ? 's' : '') + '</span>' : '') + '</div><div class="admbar"><button class="mini red" id="admHide">Masquer ce vol</button><button class="mini red" id="admBan">Bannir ' + esc(it.by) + '</button></div>' : '')
   );
   if($('confBtn')) $('confBtn').onclick = () => {
     S.confirmed.add(it.id); LS.set('confirmed', [...S.confirmed].slice(-300));
@@ -1031,7 +1052,7 @@ function openDetail(id){
   };
   $('goBtn').onclick = () => { closeSheet(); flyToItem(it); };
   $('sheet').querySelectorAll('[data-user]').forEach(b => b.onclick = () => openUser(b.dataset.user, b.textContent));
-  $('shareBtn').onclick = () => share(shareText(it, sz));
+  if($('shareBtn')) $('shareBtn').onclick = () => share(shareText(it, sz));
   if($('abuseBtn')) $('abuseBtn').onclick = () => {
     if(S.flagged.has(it.id)) return;
     S.flagged.add(it.id); LS.set('flagged', [...S.flagged].slice(-300));
@@ -1071,19 +1092,19 @@ function deleteItem(it, quiet){
    ========================================================= */
 let listTab = 'near';
 function todayStats(){
-  const c = dayStart(), its = Store.list().filter(i => i.t >= c), by = {};
+  const c = S.day || dayStart(), its = src().filter(i => i.t >= c), by = {};
   its.forEach(i => { if(i.dep) by[i.dep] = (by[i.dep] || 0) + 1; });
   return {n:its.length, top:Object.entries(by).sort((a,b) => b[1] - a[1]).slice(0,4)};
 }
 function statsHtml(){
   const st = todayStats(), mx = st.top.length ? st.top[0][1] : 1;
-  return '<div class="stat"><div class="big">' + st.n + '<small>vol' + (st.n > 1 ? 's' : '') + ' signalé' + (st.n > 1 ? 's' : '') + ' aujourd\'hui</small></div>' +
+  return '<div class="stat"><div class="big">' + st.n + '<small>vol' + (st.n > 1 ? 's' : '') + ' signalé' + (st.n > 1 ? 's' : '') + ' ' + (S.day ? 'ce jour-là' : 'aujourd\'hui') + '</small></div>' +
     (st.top.length ? '<div class="bars">' + st.top.map(([k,v]) => '<div class="bar"><span>' + esc(DEPNAME[k] || k) + ' (' + k + ')</span><i style="width:' + Math.max(10, Math.round(v/mx*110)) + 'px"></i><b>' + v + '</b></div>').join('') + '</div>' : '') +
-    '<button class="secondary" id="rpOpen">&#9654; Rejouer la journée</button></div>';
+    '<button class="secondary" id="rpOpen">&#9654; Rejouer la journée</button><button class="secondary" id="dayOpen">&#128197; ' + (S.day ? 'Changer de jour' : 'Voir les jours passés') + '</button></div>';
 }
 function rowHtml(it, sz, seen, d){
   return '<button class="row" data-id="'+it.id+'"><div class="badge" style="background:'+SIZES[sz].c+'">'+arrowSvg(it.dir)+'</div>' +
-    '<div class="tx"><b>'+esc(title(it, sz))+'</b><small>'+esc(place(it))+' · '+ago(it.t)+(d != null ? ' · '+fmtKm(d) : '')+'</small></div>' +
+    '<div class="tx"><b>'+esc(title(it, sz))+'</b><small>'+esc(place(it))+' · '+when(it.t)+(d != null ? ' · '+fmtKm(d) : '')+'</small></div>' +
     (seen > 1 ? '<div class="cf">&#128064; '+seen+'</div>' : '') + '</button>';
 }
 function renderList(){
@@ -1099,20 +1120,20 @@ function renderList(){
     let arr = gs.map(g => ({g, d: S.me ? km(S.me.lat,S.me.lng,g.lead.lat,g.lead.lng) : null}));
     if(listTab === 'near') arr.sort((a,b) => a.d - b.d);
     body = arr.length ? arr.map(({g,d}) => rowHtml(g.lead, g.size, g.seen, d)).join('')
-      : '<div class="empty">Aucun vol sur cette période.<br>Élargis le filtre ou sois le premier à signaler !</div>';
+      : (S.day ? '<div class="empty">Aucun vol signalé ce jour-là.</div>' : '<div class="empty">Aucun vol sur cette période.<br>Élargis le filtre ou sois le premier à signaler !</div>');
   }
-  const html = '<h2>Vols signalés</h2><div class="sub">'+gs.length+' vol'+(gs.length>1?'s':'')+' · '+(S.replayT ? 'replay ' + hhmm(S.replayT) : PERIODS[S.period].l)+(S.sizeF!=='all'?' · filtre taille actif':'')+'</div>' +
+  const html = '<h2>Vols signalés</h2><div class="sub">'+gs.length+' vol'+(gs.length>1?'s':'')+' · '+(S.replayT ? 'replay ' + hhmm(S.replayT) : S.day ? dayLabel(S.day, true) : PERIODS[S.period].l)+(S.sizeF!=='all'?' · filtre taille actif':'')+'</div>' +
     statsHtml() + partnerHtml() +
     '<div class="tabs"><button class="tab'+(listTab==='near'?' sel':'')+'" data-tab="near">Près de moi</button><button class="tab'+(listTab==='all'?' sel':'')+'" data-tab="all">Récents</button><button class="tab'+(listTab==='fol'?' sel':'')+'" data-tab="fol">Suivis</button><button class="tab'+(listTab==='mine'?' sel':'')+'" data-tab="mine">Mes vols</button></div>' +
     '<div id="listBody">'+body+'</div>';
   if(openSheetKind === 'list'){ const st = $('sheet').scrollTop; $('sheet').innerHTML = '<div class="grab"></div><button class="x" id="xBtn" aria-label="Fermer">&times;</button>' + html; $('xBtn').onclick = closeSheet; $('sheet').scrollTop = st; }
   else openSheet('list', html);
   $('sheet').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { listTab = b.dataset.tab; renderList(); });
-  $('sheet').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const it = Store.get(b.dataset.id); if(!it) return; if(listTab === 'mine'){ openDetail(it.id); return; } closeSheet(); flyToItem(it); setTimeout(() => openDetail(it.id), 650); });
+  $('sheet').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const it = anyItem(b.dataset.id); if(!it) return; if(listTab === 'mine'){ openDetail(it.id); return; } closeSheet(); flyToItem(it); setTimeout(() => openDetail(it.id), 650); });
   $('sheet').querySelectorAll('[data-hist]').forEach(b => b.onclick = () => { const h = S.history.find(x => x.id === b.dataset.hist); if(!h) return; closeSheet(); showSpot(h.lat, h.lng); });
   bindFollowButtons();
   if($('listLoc')) $('listLoc').onclick = () => locate().then(() => renderList()).catch(() => toast('Position indisponible.', 2500));
-  $('rpOpen').onclick = openReplay;
+  $('rpOpen').onclick = openReplay; $('dayOpen').onclick = openDays;
   bindPartner();
 }
 $('listBtn').onclick = () => { openSheetKind = null; renderList(); };
@@ -1125,16 +1146,18 @@ function openFilters(){
   const sz = [['all','Tous'],['s2','Moyens et gros'],['s3','Gros seulement']].map(([k,l]) => '<button class="chip" data-s="'+k+'"><b>'+l+'</b></button>').join('');
   openSheet('filters', '<h2>Filtres</h2><div class="sub">Ce que tu vois sur la carte et dans la liste.</div>' +
     '<div class="label">Période</div><div class="chips" id="perC">'+per+'</div>' +
+    '<button class="secondary" id="fDays" style="margin-top:10px">&#128197; Voir les jours passés</button>' +
     '<div class="label">Taille des vols</div><div class="chips" id="szF">'+sz+'</div>' +
     '<div class="label">Signalés par</div><div class="chips" id="whoC"><button class="chip" data-w="all"><b>Tous les chasseurs</b></button><button class="chip" data-w="fol"><b>&#9733; Mes suivis</b><span>' + S.following.size + ' chasseur' + (S.following.size > 1 ? 's' : '') + '</span></button></div>' +
     '<button class="primary" id="fDone">Voir la carte</button>');
   const sync = () => {
-    document.querySelectorAll('#perC [data-p]').forEach(b => b.classList.toggle('sel', b.dataset.p === S.period));
+    document.querySelectorAll('#perC [data-p]').forEach(b => b.classList.toggle('sel', !S.day && b.dataset.p === S.period));
     document.querySelectorAll('#szF [data-s]').forEach(b => b.classList.toggle('sel', b.dataset.s === S.sizeF));
     document.querySelectorAll('#whoC [data-w]').forEach(b => b.classList.toggle('sel', b.dataset.w === S.whoF));
   };
   $('whoC').onclick = e => { const b = e.target.closest('[data-w]'); if(!b) return; S.whoF = b.dataset.w; LS.set('whoF', S.whoF); sync(); renderAll(); };
-  $('perC').onclick = e => { const b = e.target.closest('[data-p]'); if(!b) return; S.period = b.dataset.p; LS.set('period', S.period); sync(); renderAll(); };
+  $('perC').onclick = e => { const b = e.target.closest('[data-p]'); if(!b) return; S.period = b.dataset.p; LS.set('period', S.period); if(S.day) exitDay(); sync(); renderAll(); };
+  $('fDays').onclick = openDays;
   $('szF').onclick = e => { const b = e.target.closest('[data-s]'); if(!b) return; S.sizeF = b.dataset.s; LS.set('sizeF', S.sizeF); sync(); renderAll(); };
   $('fDone').onclick = closeSheet;
   sync();
@@ -1170,7 +1193,7 @@ function openHelp(){
     '<div class="label">Ta discrétion</div><p>Les vols sont affichés dans une zone d\'environ <b>3 km</b>, à l\'échelle de la commune. <b>Personne ne voit ta position exacte</b> ni tes postes. Seul ton pseudo apparaît.</p>' +
     '<div class="label">Bon usage</div><p>Ne signale que ce que tu vois vraiment. Un vol signalé comme faux par plusieurs chasseurs est masqué automatiquement, et les modérateurs peuvent bannir les abus.</p>' +
     '<div class="label">Astuces</div><p><b>Appui long sur VOL !</b> : renvoie ton dernier type de vol. <b>Sans réseau</b> : ton vol part tout seul quand ça capte. <b>Mode aube</b> : écran rouge et sombre, dans le menu.</p>' +
-    '<div class="label">Version bêta</div><p>Pour l\'instant, <b>les vols affichés sont des exemples</b> pour découvrir l\'appli. Le partage en direct entre chasseurs arrive très bientôt.</p>' +
+    (WANT_DEMO ? '<div class=\"label\">Mode démo</div><p><b>Les vols affichés sont des exemples</b> pour découvrir l\'appli.</p>' : '<div class=\"label\">Jours passés</div><p>Menu &#8594; Jours passés : revois la carte d\'un autre jour. Le pseudo des autres n\'y est pas affiché.</p>') +
     '<p style="font-size:11.5px;margin-top:16px">Fonds de carte © IGN – Géoplateforme. Contours des communes : IGN / Etalab. Vent : Open-Meteo.</p></div>');
 }
 function level(sent){ return sent >= 20 ? 'Sentinelle' : sent >= 5 ? 'Œil de lynx' : sent >= 1 ? 'Signaleur' : 'Nouveau'; }
@@ -1183,6 +1206,7 @@ function openMenu(){
       tile('mCond', '&#9728;&#65039;', 'Conditions du jour', 'Soleil, heures de tir, vent') +
       tile('mPost', '&#9733;', 'Mes postes', S.postes.length ? S.postes.length + ' enregistré' + (S.postes.length > 1 ? 's' : '') : 'Enregistre ta palombière') +
       tile('mSrch', '&#128269;', 'Rechercher', 'Aller à une commune') +
+      tile('mDays', '&#128197;', 'Jours passés', 'Revoir la carte d\'un autre jour') +
       tile('mSeas', '&#128202;', 'Bilan de saison', 'Passages jour par jour') +
       tile('mAlrt', '&#128276;', 'Alertes', S.alert.on ? 'Activées · ' + S.alert.radius + ' km' : 'Désactivées') +
       tile('mFol', '&#11088;', 'Abonnements', S.following.size ? S.following.size + ' chasseur' + (S.following.size > 1 ? 's' : '') + ' suivi' + (S.following.size > 1 ? 's' : '') : 'Suis les bons signaleurs') +
@@ -1196,7 +1220,7 @@ function openMenu(){
     '<div style="display:flex;justify-content:center;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px"><a href="confidentialite.html" style="color:var(--muted)">Confidentialité</a><a href="conditions.html" style="color:var(--muted)">Conditions</a><a href="mentions-legales.html" style="color:var(--muted)">Mentions légales</a></div>' +
     '');
   $('mFol').onclick = openFollowing; $('mProf').onclick = openProfile; $('mCond').onclick = openConditions; $('mPost').onclick = openPostes;
-  $('mSrch').onclick = openSearch; $('mSeas').onclick = openSeason; $('mAlrt').onclick = openAlerts; $('mHelp').onclick = openHelp;
+  $('mSrch').onclick = openSearch; $('mSeas').onclick = openSeason; $('mDays').onclick = openDays; $('mAlrt').onclick = openAlerts; $('mHelp').onclick = openHelp;
   if($('mAdm')) $('mAdm').onclick = openAdmin;
   $('dawnTg').onclick = () => { setDawn(!S.dawn); $('dawnTg').classList.toggle('on', S.dawn); };
   $('chgPseudo').onclick = () => { closeSheet(); showOnboarding(); };
@@ -1389,8 +1413,12 @@ function openSeason(){
   openSheet('season', '<h2>Bilan de saison</h2><div class="sub">' + (ready ? 'Les 30 derniers jours' : 'Chargement des 30 derniers jours…') + (CONFIG.demo ? '<span class="demo-tag">exemple</span>' : '') + '</div>' +
     '<svg class="chart" viewBox="0 0 ' + W + ' ' + Hh + '">' + bars + '</svg>' +
     '<div class="kpis"><div class="kpi"><b>' + total + '</b><small>vols sur 30 jours</small></div><div class="kpi"><b>' + mx + '</b><small>meilleur jour (' + (best === D - 1 ? 'auj.' : dayLbl(best)) + ')</small></div><div class="kpi"><b>' + Math.round(total / D) + '</b><small>par jour en moyenne</small></div></div>' +
-    '<div class="label">Directions du jour</div>' + (dirs.length ? '<div class="bars">' + dirs.map(([k,v]) => '<div class="bar"><span>' + DIRS[k][0] + '</span><i style="width:' + Math.max(10, Math.round(v/dirs[0][1]*120)) + 'px"></i><b>' + Math.round(v/dn*100) + ' %</b></div>').join('') + '</div>' : '<div class="sub">Pas encore de vols aujourd\'hui.</div>') +
+    '<div class="hint">Touche une barre pour revoir ce jour sur la carte.</div><div class="label">Directions du jour</div>' + (dirs.length ? '<div class="bars">' + dirs.map(([k,v]) => '<div class="bar"><span>' + DIRS[k][0] + '</span><i style="width:' + Math.max(10, Math.round(v/dirs[0][1]*120)) + 'px"></i><b>' + Math.round(v/dn*100) + ' %</b></div>').join('') + '</div>' : '<div class="sub">Pas encore de vols aujourd\'hui.</div>') +
     '<button class="secondary" id="ssRp">&#9654; Rejouer la journée</button><button class="secondary" id="pfBack3">&#8592; Menu</button>');
+  $('sheet').querySelector('.chart').onclick = e => {
+    const b = e.currentTarget.getBoundingClientRect(), k = Math.max(0, Math.min(D - 1, Math.floor((e.clientX - b.left)/b.width*D)));
+    if(k < D - 1) openDay(addDays(today, k - D + 1)); else { closeSheet(); if(S.day) exitDay(); }
+  };
   $('ssRp').onclick = openReplay; $('pfBack3').onclick = openMenu;
 }
 
@@ -1579,14 +1607,78 @@ let windT = null;
 map.on('moveend', () => { clearTimeout(windT); windT = setTimeout(() => fetchWind(false), 1200); });
 
 /* =========================================================
+   JOURS PASSÉS
+   ========================================================= */
+let dayReq = 0;
+const dayCache = {};   // jour -> vols, pour revenir en arrière sans recharger
+async function fetchDay(t){
+  if(dayCache[t]) return dayCache[t];
+  const t1 = addDays(t, 1), out = [];
+  if(!LIVE.on){
+    if(!WANT_DEMO) throw new Error('Pas de connexion au serveur. Réessaie dans un instant.');
+    const n = Math.round((dayStart() - t)/864e5);
+    Store.list().filter(i => !i.hidden).forEach((i, k) => { if((k + n) % 3) out.push({...i, id:'p' + n + i.id, t:t + 7*36e5 + (k*37 + n*11) % 600 * 6e4, by:'Un chasseur', uid:null, mine:false, alerted:true}); });
+    return dayCache[t] = out;
+  }
+  for(let k = 0; k < 20; k++){
+    const r = await LIVE.sb.from('reports').select('*').eq('hidden', false).gte('created_at', new Date(t).toISOString()).lt('created_at', new Date(t1).toISOString())
+      .order('created_at', {ascending:false}).order('id', {ascending:true}).range(k*1000, k*1000 + 999);
+    if(r.error) throw r.error;
+    r.data.forEach(x => { const it = prep(fromRow(x)); if(!it.mine){ it.by = 'Un chasseur'; it.uid = null; } it.alerted = true; out.push(it); });
+    if(r.data.length < 1000) break;
+  }
+  return dayCache[t] = out;
+}
+async function openDay(t){
+  if(t >= dayStart()){ closeSheet(); exitDay(); return; }
+  const req = ++dayReq;
+  closeSheet(); if(S.replayT) $('rpClose').onclick();
+  toast('Chargement : ' + esc(dayLabel(t, true)) + '…', 8000);
+  try{
+    const list = await fetchDay(t);
+    if(req !== dayReq) return;   // un autre jour a été demandé entre-temps
+    S.past = list; S.day = t;
+    $('dayTxt').textContent = new Date(t).toLocaleDateString('fr-FR', {weekday:'short', day:'numeric', month:'short'}) + (t === addDays(dayStart(), -1) ? ' (hier)' : '');
+    document.body.classList.add('past'); $('toast').classList.remove('on');
+    renderAll();
+    list.forEach(resolveCommune);
+  }catch(e){ if(req === dayReq) toast(esc(errMsg(e)), 3500); }
+}
+function exitDay(){
+  dayReq++; if(rpTimer) stopRp();
+  S.replayT = null; S.day = null; S.past = [];
+  document.body.classList.remove('past', 'replay'); $('replaybar').classList.remove('on');
+  renderAll();
+}
+function openDays(){
+  const t0 = dayStart(), iso = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+  openSheet('days', '<h2>Jours passés</h2><div class="sub">Revois tous les vols signalés un autre jour.</div>' +
+    '<div class="daygrid">' + [1,2,3,4,5,6].map(n => { const t = addDays(t0, -n); return '<button class="chip' + (S.day === t ? ' sel' : '') + '" data-day="' + t + '"><b>' + dayLabel(t) + '</b></button>'; }).join('') + '</div>' +
+    '<label class="label" for="dayIn" style="display:block">Une autre date</label><input class="srch" style="margin-top:0" type="date" id="dayIn" max="' + iso(addDays(t0, -1)) + '" min="' + iso(addDays(t0, -1095)) + '"' + (S.day ? ' value="' + iso(S.day) + '"' : '') + '>' +
+    '<button class="primary" id="dayGo">Voir ce jour</button>' +
+    '<div class="hint">Le pseudo des autres chasseurs n\'est pas affiché sur les jours passés, pour protéger leurs postes.</div>');
+  $('sheet').querySelectorAll('[data-day]').forEach(b => b.onclick = () => openDay(+b.dataset.day));
+  $('dayGo').onclick = () => {
+    const m = $('dayIn').value.match(/^(\d{4})-(\d\d)-(\d\d)$/), t = m ? new Date(+m[1], m[2] - 1, +m[3]).getTime() : NaN;
+    if(!(t < t0 && t >= addDays(t0, -1095))){ toast('Choisis une date passée.', 2500); return; }
+    openDay(t);
+  };
+}
+$('dayPrev').onclick = () => openDay(addDays(S.day, -1));
+$('dayNext').onclick = () => openDay(addDays(S.day, 1));
+$('dayPlay').onclick = openReplay;
+$('dayMid').onclick = openDays;
+$('dayLive').onclick = exitDay;
+
+/* =========================================================
    REJOUER LA JOURNÉE
    ========================================================= */
 let rpTimer = null;
 function openReplay(){
   closeSheet();
-  const ts = Store.list().map(i => i.t).filter(x => x >= dayStart());
-  const T0 = ts.length ? Math.max(dayStart(), Math.min(...ts) - 15*60000) : dayStart();
-  const T1 = Date.now(), r = $('rpRange');
+  const d0 = S.day || dayStart(), ts = src().map(i => i.t).filter(x => x >= d0);
+  const T0 = ts.length ? Math.max(d0, Math.min(...ts) - 15*60000) : d0;
+  const T1 = S.day ? Math.min(addDays(S.day, 1) - 1, ts.length ? Math.max(...ts) + 60*60000 : Infinity) : Date.now(), r = $('rpRange');
   r.min = T0; r.max = T1; r.step = 60000;
   S.replayT = Math.min(T1, T0 + 60*60000); r.value = S.replayT;
   document.body.classList.add('replay'); $('replaybar').classList.add('on');
@@ -1777,6 +1869,7 @@ function suggestionsHtml(){
 }
 function followFeedHtml(){
   if(!S.following.size) return '<div class="empty">Abonne-toi aux chasseurs qui signalent souvent et juste : leurs vols apparaîtront ici, avec une étoile sur la carte.</div>' + suggestionsHtml();
+  if(S.day) return '<div class="empty">Les vols de tes suivis ne s\'affichent qu\'en direct.</div>';
   const c = cutoff(), T = nowT();
   const its = Store.list().filter(i => S.following.has(i.uid) && i.t >= c && i.t <= T && !i.hidden).sort((a,b) => b.t - a.t);
   const rows = its.length ? its.map(i => rowHtml(i, i.size, 1 + i.conf, S.me ? km(S.me.lat, S.me.lng, i.lat, i.lng) : null).replace('<small>', '<small>' + esc(i.by) + ' · ')).join('')
@@ -2052,7 +2145,7 @@ Object.assign(LIVE, {
       const x = Store.upsert(it);
       if(!known && !x.mine){
         if(!x.com) resolveCommune(x);
-        if(x.alerted || openSheetKind || picking || S.replayT) return;
+        if(x.alerted || openSheetKind || picking || S.replayT || S.day) return;
         toast('<span>&#128330; <b>' + esc(SIZES[x.size].n) + '</b> ' + (x.dir === 'POSE' ? 'posé' : '→ ' + x.dir) + (x.com ? ' · ' + esc(x.com) : '') + '</span><span class="go">Voir</span>', 5000, () => { flyToItem(x); openDetail(x.id); });
       }
     }).subscribe();
